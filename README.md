@@ -406,6 +406,9 @@ modes: fast 2 · second model ran 0 times
   session ids. `bin/mem stats --share` prints the same as a few lines of text and a link that opens your
   own Telegram with the text filled in: you choose the chat and press send. The engine itself sends
   nothing.
+- **Numbers from other projects are welcome.** Paste the report into the
+  [usage report form](https://github.com/MikhailNikitin9/ai-memory-engine/issues/new?template=usage_report.yml) — it shows how the engine does outside the
+  one project it was measured on.
 
 ## Updating
 

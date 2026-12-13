@@ -167,6 +167,9 @@ match: sure 2 · by meaning 0 · weak 0 · nothing found 0
 `bin/mem stats --share` даёт ссылку, которая открывает ваш Telegram с готовым текстом: чат выбираете вы,
 отправляете вы. Сам движок ничего никуда не отправляет.
 
+Цифры с других проектов очень нужны: вставьте отчёт в
+[форму на GitHub](https://github.com/MikhailNikitin9/ai-memory-engine/issues/new?template=usage_report.yml).
+
 ## Известные ограничения
 
 - На часть вопросов, на которые в проекте нет ответа, движок всё ещё отвечает уверенно и неверно

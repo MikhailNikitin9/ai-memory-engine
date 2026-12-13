@@ -488,4 +488,6 @@ https://t.me/share/url?url=…&text=…
 ```
 
 The link opens your own Telegram with the text filled in; you choose the chat. The engine sends nothing.
+To send the report to the maintainer, paste it into the
+[usage report form](https://github.com/MikhailNikitin9/ai-memory-engine/issues/new?template=usage_report.yml).
 

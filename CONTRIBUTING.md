@@ -6,6 +6,8 @@ maintainer reviews and merges them.
 ## Before you start
 
 - **A bug or a question** — open an issue; the form asks for what is needed to reproduce it.
+- **Numbers from your project** — run `bin/mem stats --share` and paste the anonymous report into the
+  "Share usage numbers" issue form. It is the cheapest way to help.
 - **A larger change** — open an issue first and say what you want to do. It saves you the work if the
   change does not fit.
 - **A security problem** — do not open a public issue. On the repository's **Security** tab press

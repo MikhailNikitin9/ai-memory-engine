@@ -1,0 +1,35 @@
+name: Share usage numbers
+description: Send the anonymous report of `mem stats` — it helps to see how the engine does on other projects
+title: "Usage report"
+labels: ["usage-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. This issue is public, so paste only the anonymous report. It holds numbers, the engine's
+        version and the platform; project names are replaced with `project-1`, `project-2`.
+        Read it once before sending.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: The output of `bin/mem stats --share` (the text above the link), or the contents of the file from `bin/mem stats --export report.json`. Add `--all` for every project of the machine.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Client
+      description: Which agent or editor called the engine, and its version.
+      placeholder: Claude Code 2.x, Cursor, Codex …
+  - type: textarea
+    id: project
+    attributes:
+      label: About the project (optional)
+      description: Only what you are comfortable making public — roughly how many documents, which languages, whether a code graph is connected.
+  - type: textarea
+    id: notes
+    attributes:
+      label: What worked and what did not (optional)
+      description: Answers that were wrong or sure of a wrong passage are the most useful thing to hear about. Do not paste private text.

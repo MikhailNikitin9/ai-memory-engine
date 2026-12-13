@@ -1,6 +1,9 @@
-# Memory engine
+# AI Memory Engine
 
 **English** · [Русский](README_RU.md)
+
+**Persistent Project Intelligence for AI Coding Agents.**
+Local-first knowledge, code context and persistent memory across every agent and every session.
 
 A local memory and search service for AI coding agents. Instead of reading whole files to find one fact, an
 agent asks a question and gets back the few passages that matter — from the project's documents, code graph

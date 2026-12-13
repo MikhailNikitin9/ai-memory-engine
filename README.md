@@ -75,9 +75,8 @@ duty to check each answer against its source, three runs each:
 | Response time | 2.3 s on a quiet machine, 3.3 s and more on a busy one; 0.25 s without the second model; 0.13 s with word search only |
 
 What these numbers do not say: they are "find and answer" questions on one project. In ordinary work
-searching is only part of the cost, so the saving there is smaller and has not been measured. An earlier
-figure of −80 %, calculated against reading whole files, was not confirmed: a careful agent with grep is
-already cheap. See [Known limits](#known-limits).
+searching is only part of the cost, so the saving there is smaller and has not been measured. See
+[Known limits](#known-limits).
 
 ## Requirements
 

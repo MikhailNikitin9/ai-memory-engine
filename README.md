@@ -89,10 +89,10 @@ already cheap. See [Known limits](#known-limits).
 
 | What | Size | Where |
 |---|---|---|
-| Two model files (embedding and reranker) | 1.2 GB | `~/.config/memory-engine/models/` |
-| llama.cpp | 42 MB | `~/.config/memory-engine/llama.cpp/` |
+| Two model files: [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF) and [Qwen3-Reranker-0.6B](https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF), both Q8_0 GGUF | 1.2 GB | `~/.config/memory-engine/models/` |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | 42 MB | `~/.config/memory-engine/llama.cpp/` |
 | Python environment | 122 MB | `.venv/` in the engine's folder |
-| PostgreSQL image with pgvector | 463 MB | Docker |
+| PostgreSQL image with [pgvector](https://github.com/pgvector/pgvector) | 463 MB | Docker |
 | Database | about 150–260 MB with one project of 317 documents | Docker volume `memory-engine_pgdata` |
 
 **Memory:** about 0.15 GB while idle; about 2.2 GB while both models are loaded. The models stop by
@@ -511,5 +511,13 @@ Rules for contributors and agents: [`CLAUDE.md`](CLAUDE.md).
 ## License
 
 [Apache-2.0](LICENSE). The repository holds no third-party code; `bin/mem setup` downloads components that
-keep their own licences — the two Qwen3 models (Apache-2.0), llama.cpp (MIT), PostgreSQL with pgvector
-(PostgreSQL License) — listed in [`NOTICE`](NOTICE).
+keep their own licences, listed in [`NOTICE`](NOTICE):
+
+| Component | Source | Licence |
+|---|---|---|
+| Qwen3-Embedding-0.6B (GGUF, Q8_0) | [huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF) | Apache-2.0 |
+| Qwen3-Reranker-0.6B (GGUF, Q8_0) | [huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF](https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF) — a build of [Qwen/Qwen3-Reranker-0.6B](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B) | Apache-2.0 |
+| llama.cpp | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT |
+| PostgreSQL with pgvector | [github.com/pgvector/pgvector](https://github.com/pgvector/pgvector) | PostgreSQL License |
+
+The installer pins each of them to an exact revision and verifies the hash of every file.

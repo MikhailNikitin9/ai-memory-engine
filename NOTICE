@@ -6,7 +6,13 @@ Licensed under the Apache License, Version 2.0 (see LICENSE).
 This repository holds no third-party code. `bin/mem setup` downloads, to the user's machine, components that
 keep their own licences:
 
-- Qwen3-Embedding-0.6B (GGUF) and Qwen3-Reranker-0.6B (GGUF) — Apache-2.0
+- Qwen3-Embedding-0.6B (GGUF) — Apache-2.0
+  https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF
+- Qwen3-Reranker-0.6B (GGUF) — Apache-2.0
+  https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF
+  (a build of https://huggingface.co/Qwen/Qwen3-Reranker-0.6B)
 - llama.cpp — MIT
+  https://github.com/ggml-org/llama.cpp
 - PostgreSQL with pgvector (container image) — PostgreSQL License
+  https://github.com/pgvector/pgvector
 - Python packages listed in uv.lock — each under its own licence

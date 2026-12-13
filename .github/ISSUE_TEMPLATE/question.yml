@@ -1,0 +1,11 @@
+name: Question or idea
+description: How to do something, or what would make the engine more useful
+labels: ["question"]
+body:
+  - type: textarea
+    id: text
+    attributes:
+      label: Your question or idea
+      description: For an idea, say what you are trying to do and where the engine gets in the way.
+    validations:
+      required: true

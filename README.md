@@ -523,8 +523,8 @@ uv run pytest -q                        # all tests (database tests skip when it
 uv run ruff check . && uv run mypy
 ```
 
-Rules for contributors and agents, and the code layout: [`CLAUDE.md`](CLAUDE.md). Found a problem or have a
-question? Open an issue in this repository.
+How to send a change: [`CONTRIBUTING.md`](CONTRIBUTING.md). Rules for agents and the code layout:
+[`CLAUDE.md`](CLAUDE.md). Found a problem or have a question? Open an issue in this repository.
 
 ## License
 

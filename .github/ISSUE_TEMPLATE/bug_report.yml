@@ -1,0 +1,51 @@
+name: Bug report
+description: Something does not work as the README says
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. Before you paste anything: remove project names, private paths and
+        anything secret from the output. Never paste the files `token` or `db_password`.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and its output
+      description: The exact command and what it printed. For a wrong answer, the question and the first lines of the answer.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `bin/mem status`
+      description: Delete the `project` lines of projects you do not want to name.
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Output of `uname -sm`, and the versions of Docker, uv and Python.
+      placeholder: Darwin arm64 · Docker 27.3 · uv 0.5 · Python 3.12
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Engine version
+      description: Output of `git rev-parse --short HEAD` in the engine's folder, or the release tag.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, if the service or a model did not start
+      description: The last lines of `~/.config/memory-engine/service.log`, `embedding.log`, `reranker.log` or `compose.log`.
+      render: text

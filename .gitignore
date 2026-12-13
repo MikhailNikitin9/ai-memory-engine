@@ -25,3 +25,4 @@ stopped-containers-*.txt
 docs/PLAN.md
 docs/decisions.md
 graphify-out/
+planning/

@@ -8,8 +8,8 @@ maintainer reviews and merges them.
 - **A bug or a question** — open an issue; the form asks for what is needed to reproduce it.
 - **A larger change** — open an issue first and say what you want to do. It saves you the work if the
   change does not fit.
-- **A security problem** — open an issue without the details that would let someone exploit it, and say
-  that you have more to share.
+- **A security problem** — do not open a public issue. On the repository's **Security** tab press
+  **Report a vulnerability**: the report goes to the maintainer privately through GitHub.
 
 ## Setting up
 

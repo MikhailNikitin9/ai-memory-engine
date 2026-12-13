@@ -6,6 +6,10 @@ A local memory and search service for AI coding agents. Instead of reading whole
 agent asks a question and gets back the few passages that matter — from the project's documents, code graph
 and decision log — each with its file, lines and heading.
 
+**Measured against plain file search (grep) in real agent sessions:** a search session costs **24–26 % less**,
+with **half the calls to the model** and **15 % less text** in the agent's context; **12 of 12** answers
+correct against 11 of 12. One project, 12 questions, three runs each — details in [Results](#results).
+
 - **Local.** One service and one database on this machine, for any number of projects. Nothing leaves the
   machine; the network is used only by `bin/mem setup`.
 - **Three ways in:** MCP (for agents), REST, and the command line `bin/mem`.

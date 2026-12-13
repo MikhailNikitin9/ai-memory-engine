@@ -20,6 +20,19 @@ Measured results: `docs/RESULTS.md`. Worked examples: `docs/EXAMPLES.md`.
   `adapters/postgres` imports the database driver.
 - Session memory stores short agent-written notes checked for secrets — never raw transcripts.
 
+## Code layout
+
+```
+src/memory_engine/
+  domain/      chunk, hit, query and project configuration — no I/O
+  ports/       interfaces: embedding, reranker, retriever, index writer, source
+  pipeline/    chunker, hashing, fusion, match grade, answer builder, call lines, notes, secret check
+  adapters/    postgres/ (all SQL) · llamacpp/ (models) · sources/ (markdown, code graph, decisions, code)
+  api/         rest, mcp
+  cli/         mem, setup, the MCP stdio shim
+sql/           schema changes, applied when the service starts
+```
+
 ## Working rules
 
 - Branches `feature/<slice>-<slug>` or `bugfix/<slug>`; never commit code to `main`. A pull request per

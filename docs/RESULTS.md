@@ -1,7 +1,7 @@
 # Memory engine — results
 
-Status: all stages are built and merged — word search, meaning search, code links, accurate mode on by
-default, session notes, and the changes that followed the first trial with a real client (sections 8b–8e).
+What is covered: word search, meaning search, code links, the accurate mode (on by default), session
+notes, and the changes that followed the first trial with a real client (sections 8b–8e).
 All numbers were measured on one real project and re-run independently; a number that is calculated rather
 than observed says so. Day-to-day agent work has not been observed yet.
 
@@ -107,6 +107,9 @@ machine is. Response times were taken on a quiet machine (no other programs or c
 under load they were up to twice as long.
 
 ### 2. Cost: how much text the agent reads
+
+*This section is a calculation, not a measurement. What was measured in real sessions is in sections 8c and
+8e, and it is smaller.*
 
 On the 49 questions that have an answer:
 

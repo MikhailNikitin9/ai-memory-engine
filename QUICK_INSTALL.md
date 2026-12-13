@@ -11,7 +11,7 @@ Two folders are involved — keep them apart:
 
 ## Rules
 
-- **Ask the user before:** step 2 (`bin/mem setup` downloads about 1.7 GB — the only network use), and
+- **Ask the user before:** step 2 (`bin/mem setup` downloads about 1.7 GB and the install takes about 2.1 GB of disk — the only network use), and
   step 6 (it changes the user's agent settings).
 - **Write nothing into `PROJECT` except the folder `.memory/`.** Do not edit its `.gitignore`, `CLAUDE.md`
   or any other file unless the user asks.
@@ -27,8 +27,10 @@ Two folders are involved — keep them apart:
 uname -sm                          # expected: Darwin arm64 (other platforms are untested)
 docker info >/dev/null && echo docker-ok     # Docker must be running
 uv --version                       # https://docs.astral.sh/uv/
-python3 --version                  # 3.12 or newer
+python3 --version                  # 3.12 or newer; if older, do not stop here — `uv` usually installs
+                                   # the right Python itself in step 2 (not verified on a clean machine)
 git --version
+curl --version | head -1 && openssl version && docker compose version     # all three are used by bin/up
 df -h ~ | tail -1                  # about 2.1 GB free is needed
 ```
 

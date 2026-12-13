@@ -6,9 +6,15 @@ A local memory and search service for AI coding agents. Instead of reading whole
 agent asks a question and gets back the few passages that matter — from the project's documents, code graph
 and decision log — each with its file, lines and heading.
 
+It indexes markdown documents. Code is searched only through a code-graph file — a JSON list of functions
+and who calls whom, built by a separate tool such as graphify. The engine reads that file; it does not
+build it.
+
 **Measured against plain file search (grep) in real agent sessions:** a search session costs **24–26 % less**,
-with **half the calls to the model** and **15 % less text** in the agent's context; **12 of 12** answers
-correct against 11 of 12. One project, 12 questions, three runs each — details in [Results](#results).
+with **half the calls to the model** and **15 % less text** in the agent's context; 12 of 12 answers
+correct against 11 of 12. The session takes about a third longer (75 s against 56 s). One project, 12
+questions, three runs each; answers were marked by the person who ran the trial, not blind — details in
+[Results](#results).
 
 - **Local.** One service and one database on this machine, for any number of projects. Nothing leaves the
   machine; the network is used only by `bin/mem setup`.
@@ -17,6 +23,33 @@ correct against 11 of 12. One project, 12 questions, three runs each — details
   path or wording, and writes nothing into the project.
 - **Honest answers.** The index is brought up to date before every answer; when a part was not available,
   a quote was cut, the code graph is older than the checkout, or nothing was found, the answer says so.
+
+## What an answer looks like
+
+A question to the small test project in `tests/fixtures/` — two passages quoted, the rest as addresses to
+read when needed:
+
+```text
+$ bin/mem search "How long can a reader keep a borrowed book?"
+# project library · HEAD 9e9e842 · 21 matches
+1. docs/lending.md:1-8 · Lending rules > Loan period [fulltext+semantic]
+   A reader can keep a borrowed book for 21 days. The period starts on the day the book leaves the desk,
+   not on the day it was reserved. The limit is set by `LENDING_MAX_DAYS` and applies to every branch …
+2. docs/lending.md:10-13 · Lending rules > Renewals [fulltext+semantic]
+   A loan can be renewed twice, each time for 14 more days, unless another reader has reserved the same …
+3. docs/decisions/2026-01.md:9-13 · 2026-01-12 — Loans are renewed by e-mail request (LIB-7) · decision 2026-01-12, superseded
+4. docs/lending.md:15-19 · Late returns
+5. docs/lending.md:21-24 · Reservations
+# more: read path:lines for the full text · narrow with in=docs/ · all quotes with detail=full
+```
+
+And when the project does not hold the answer:
+
+```text
+$ bin/mem search "how do I export customers to a spreadsheet"
+# nothing found: neither the question's words nor the second model match any section — most likely not in the project's documents. Nearest, not an answer:
+- docs/guides/import.md:8-12 · Running the import
+```
 
 > **AI agent asked to install or connect this engine?** Read [`QUICK_INSTALL.md`](QUICK_INSTALL.md) — the
 > steps in order, each with a check.
@@ -38,24 +71,34 @@ Worked examples for every part, with real output: [`docs/EXAMPLES.md`](docs/EXAM
 3. **Be one product for many projects.** A project connects in minutes and disconnects by deleting one
    folder; nothing leaves the machine.
 
+**When it is not the right tool:**
+
+- The project's documents are few and short — an agent reads them directly at the same cost.
+- The knowledge is not in markdown — other formats are not indexed.
+- The machine cannot spare about 2 GB of memory, or 2–3 seconds per answer is too slow.
+- You are not on macOS with Apple Silicon — nothing else has been tried.
+
 ## Results
 
 Measured on one real project (317 markdown files, 143 of them marked as history; a code graph of 42 000
 nodes). Method, every number and the charts: [`docs/RESULTS.md`](docs/RESULTS.md).
 
-**Against plain file search (grep) in real agent sessions** — Claude Code, the same 12 questions, the same
-duty to check each answer against its source, three runs each:
+**Against plain file search (grep) in real agent sessions** — Claude Code (desktop app) with the model
+`claude-fable-5-2`, the same 12 questions, the same duty to check each answer against its source, three
+runs each. Whether an answer was correct was judged by the person who ran the trial, not blind:
 
 | | With the engine | In numbers |
 |---|---|---|
-| Cost of the session | **24–26 % less** | 147 257 against 199 332 cost units (tokens weighted by price) |
+| Cost of the session | **24–26 % less** | 147 257 against 199 332 cost units: −26 % as logged, −24 % when the first call is counted the same way for both. Cost units = input + cache write × 1.25 + cache read × 0.1 + output × 5 |
 | Calls to the model | **50 % fewer** | 5 against 10 — this is where the saving comes from |
 | Text added to the agent's context | **15 % less** | 22 276 against 26 182 tokens |
-| Correct answers | **12 of 12** against 11 of 12 | in every run; the miss without the engine was a question in one language about a document in another |
+| Correct answers | 12 of 12 against 11 of 12 | in every run; the miss without the engine was a question in one language about a document in another |
 | Spread of cost between runs | **1–7 %** against 65 % | the cheapest grep run cost as much as the engine, the dearest 1.7 times more |
 | Time of the session | about a third slower | 75 s against 56 s, measured before the answer was shortened; not re-measured since |
 
-**Quality of the answers** — 61 control questions, plus questions written in advance and run blind:
+**Quality of the answers** — 61 control questions: 49 have an answer in the project and 12 deliberately
+have none. Plus two sets written in advance and run blind: one of 26 questions, and a later one of 24
+(13 with an answer):
 
 | | Result | In per cent |
 |---|---|---|
@@ -63,15 +106,15 @@ duty to check each answer against its source, three runs each:
 | The needed passage comes first | 31 of 49 | 63 % |
 | Blind questions passed, run once per stage | 19 of 26, all 19 with the right result first | 73 % |
 | Code names: definition found / found with a typo / caller listed | 3 of 3 / 2 of 2 / 3 of 3 | few questions — a direction, not a rate |
-| Correct answers wrongly marked "nothing found" or "weak match" | 0 of 40, and 0 of 13 on a new blind set | 0 % (was 15 % and 69 %) |
+| Correct answers wrongly marked "nothing found" or "weak match" | 0 of 40, and 0 of 13 on a new blind set | 0 % |
 | Questions with no answer in the project that are marked so | 9 of 12 | 75 % — the other 3 are the main open defect |
 
 **Size and speed of one answer:**
 
 | | Result |
 |---|---|
-| A typical answer | about 700 tokens (was 1 366, −48 %); at most 1 500 |
-| A "nothing found" answer | about 300 tokens (was about 1 400, −79 %) |
+| A typical answer | about 700 tokens; at most 1 500 |
+| A "nothing found" answer | about 300 tokens |
 | Response time | 2.3 s on a quiet machine, 3.3 s and more on a busy one; 0.25 s without the second model; 0.13 s with word search only |
 
 What these numbers do not say: they are "find and answer" questions on one project. In ordinary work
@@ -85,8 +128,10 @@ searching is only part of the cost, so the saving there is smaller and has not b
 - macOS on Apple Silicon — the only platform it has been run on. The installer also knows Intel macOS and
   Linux x64 / arm64, untested.
 - Docker, running — for the PostgreSQL container. Without it neither `bin/mem setup` nor `bin/up` works.
-- [`uv`](https://docs.astral.sh/uv/), Python ≥ 3.12, `git`.
-- A project to connect must be a git checkout.
+- [`uv`](https://docs.astral.sh/uv/), Python ≥ 3.12, `git`, `curl`, `openssl`, and Docker Compose v2
+  (`docker compose`) — the last three are used by `bin/up`.
+- A project to connect must be a git checkout — here and below, a *checkout* is the project's folder on
+  disk, a working copy of its git repository.
 
 **Disk — about 2.1 GB, measured:**
 
@@ -119,6 +164,8 @@ bin/up                 # database on 127.0.0.1:5460, service on 127.0.0.1:8460; 
 bin/mem status         # what is running and what is indexed
 ```
 
+If a step fails, see the table [If something fails](QUICK_INSTALL.md#if-something-fails).
+
 `bin/down` stops both; data and credentials stay. Credentials (database password, service token) are
 generated by `bin/up` into `~/.config/memory-engine/` with mode 600 and are never in a repository.
 
@@ -146,7 +193,7 @@ flowchart LR
 1. **Index.** The engine compares the checkout with what it has stored, by content hash, and indexes only
    what changed. Markdown is cut into sections by headings. The code graph and the decision log are imported
    when the project's settings name them.
-2. **Four search legs**, each returning up to 20 candidates: full text; exact and fuzzy identifiers (finds a
+2. **Four searches run side by side** (`mem status` calls them *legs*), each returning up to 20 candidates: full text; exact and fuzzy identifiers (finds a
    code name with a typo); meaning (Qwen3-Embedding-0.6B, finds a passage that uses other words or another
    language); the code graph (definitions, callers, callees).
 3. **Fusion.** The four lists are merged by rank (reciprocal rank fusion).
@@ -168,19 +215,7 @@ flowchart LR
 | Service | FastAPI on 127.0.0.1, token required, requests carrying an `Origin` header refused |
 | Clients | MCP at `/mcp` and through the stdio shim `bin/mem mcp`; REST; the command line |
 
-**Code layout** — `domain` and `pipeline` import nothing from `adapters` or `api`; only `adapters/postgres`
-imports the database driver:
-
-```
-src/memory_engine/
-  domain/      chunk, hit, query and project configuration — no I/O
-  ports/       interfaces: embedding, reranker, retriever, index writer, source
-  pipeline/    chunker, hashing, fusion, match grade, answer builder, call lines, notes, secret check
-  adapters/    postgres/ (all SQL) · llamacpp/ (models) · sources/ (markdown, code graph, decisions, code)
-  api/         rest, mcp
-  cli/         mem, setup, the MCP stdio shim
-sql/           schema changes, applied when the service starts
-```
+The code layout and the dependency rule between its layers are in [`CLAUDE.md`](CLAUDE.md).
 
 ## Connect a project
 
@@ -298,29 +333,8 @@ one, use the shim.
 | `memory_remember` | `checkout`, `text` (required) | a short note for later sessions: at most 1 KB, checked for secrets, 30 days |
 | | `task`, `files`, `pin` | the task it belongs to; the files it is about; `true` — never expires |
 
-**What an answer looks like** (from the test project in `tests/fixtures/`):
-
-```text
-# project fixture-library · HEAD 2fc87b9 · 20 matches
-# not available: graph (no [graph] in memory.toml)
-1. docs/lending.md:1-8 · Lending rules > Loan period [fulltext+semantic]
-   These rules describe how readers borrow, renew and return books. ## Loan period A reader can keep a
-   borrowed book for 21 days. The period starts on the day the book leaves the desk, …
-2. docs/lending.md:10-13 · Lending rules > Renewals [fulltext+semantic]
-   A loan can be renewed twice, each time for 14 more days, unless another reader has reserved the same …
-3. docs/lending.md:15-19 · Late returns
-4. docs/lending.md:21-24 · Reservations
-5. docs/api.md:15-18 · Reserve a copy
-# more: read path:lines for the full text · narrow with in=docs/ · all quotes with detail=full
-```
-
-And when the project does not hold the answer:
-
-```text
-# nothing found: neither the question's words nor the second model match any section — most likely not in
-# the project's documents. Nearest, not an answer:
-- docs/guides/import.md:8-12 · Running the import
-```
+**What an answer looks like:** see [the example at the top](#what-an-answer-looks-like) and
+[`docs/EXAMPLES.md`](docs/EXAMPLES.md).
 
 **How an agent should use it.** The server sends its own short instructions to the client when it connects,
 so nothing has to be added to the project. To make the habit firmer, a project may add these lines to its
@@ -422,7 +436,8 @@ Run them inside a connected project, or add `--checkout PATH`. `bin/mem` can be 
 anywhere, or its folder put on `PATH`.
 
 REST, for other tools: `POST /search`, `POST /status`, `POST /notes`, `GET /notes`, `DELETE /notes/{id}`,
-`GET /health`, `POST /mcp` on `http://127.0.0.1:8460`, each with `Authorization: Bearer <token>`.
+`GET /health`, `POST /mcp` on `http://127.0.0.1:8460`, each except `/health` with
+`Authorization: Bearer <token>`.
 
 ## FAQ
 
@@ -493,9 +508,8 @@ Then delete the engine's folder, the `.memory/` folders in the projects, and the
   [`docs/RESULTS.md`](docs/RESULTS.md) sections 8c and 8e,
   [`docs/trials/`](docs/trials/2026-12-13-first-project/MEASUREMENT-3.md).
 - **An outdated section can come first** with no warning when a later decision replaced it.
-- **The secret check on notes is a safety net, not a guarantee.** On the three later of four review sets of everyday fake
-  secrets, each new when first used, the check of the time let 14–23 % through and refused 4–14 % of honest
-  notes; the current version has not been measured on a new set. Agents must not put credentials in notes.
+- **The secret check on notes is a safety net, not a guarantee.** On fake secrets it had not seen
+  before, the check let 14–23 % through and refused 4–14 % of honest notes. Agents must not put credentials in notes.
 - **Call lines** match the name as a whole word, so a comment naming it counts; a caller missing from the
   graph is not found.
 - The same name in two programming languages is treated as one name in the code graph.
@@ -509,18 +523,11 @@ uv run pytest -q                        # all tests (database tests skip when it
 uv run ruff check . && uv run mypy
 ```
 
-Rules for contributors and agents: [`CLAUDE.md`](CLAUDE.md).
+Rules for contributors and agents, and the code layout: [`CLAUDE.md`](CLAUDE.md). Found a problem or have a
+question? Open an issue in this repository.
 
 ## License
 
-[Apache-2.0](LICENSE). The repository holds no third-party code; `bin/mem setup` downloads components that
-keep their own licences, listed in [`NOTICE`](NOTICE):
-
-| Component | Source | Licence |
-|---|---|---|
-| Qwen3-Embedding-0.6B (GGUF, Q8_0) | [huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF) | Apache-2.0 |
-| Qwen3-Reranker-0.6B (GGUF, Q8_0) | [huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF](https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF) — a build of [Qwen/Qwen3-Reranker-0.6B](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B) | Apache-2.0 |
-| llama.cpp | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT |
-| PostgreSQL with pgvector | [github.com/pgvector/pgvector](https://github.com/pgvector/pgvector) | PostgreSQL License |
-
-The installer pins each of them to an exact revision and verifies the hash of every file.
+[Apache-2.0](LICENSE). The repository holds no third-party code. `bin/mem setup` downloads the two Qwen3
+models (Apache-2.0), llama.cpp (MIT) and PostgreSQL with pgvector (PostgreSQL License), each pinned to an
+exact revision and verified by hash; their sources and licences are listed in [`NOTICE`](NOTICE).

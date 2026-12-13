@@ -39,7 +39,11 @@ request. The test project in `tests/fixtures/corpus` has a small set.
 
 ## Rules a change must keep
 
-They are short and they are the point of the product; the full list is in [`CLAUDE.md`](CLAUDE.md).
+They are short and they are the point of the product; the full list is in [`AGENTS.md`](AGENTS.md).
+
+**Working with an AI agent?** Tell it to read `AGENTS.md` before it changes anything. Agents that read
+`AGENTS.md` by themselves pick it up; Claude Code gets it through `CLAUDE.md`; for any other, say it once at
+the start of the session.
 
 - **No project specifics in the engine.** No project name, path or wording in code or defaults. Tests use
   only `tests/fixtures/`.

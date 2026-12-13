@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 844" width="760" height="844" role="img" aria-label="Architecture of the memory engine: clients, the local service, four searches, fusion, reranker, match grade, answer builder, storage and models">
+<defs>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;text-anchor:middle}
+.t{fill:#f2f2f2;font-weight:600}
+.s{fill:#b4b4b4;font-size:12.5px}
+.a{stroke:#9a9a9a;stroke-width:1.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</defs>
+<rect x="0.5" y="0.5" width="759" height="843" rx="14" fill="#1b1b1b" stroke="#3a3a3a"/>
+<rect x="24.0" y="24" width="230.66666666666666" height="44" rx="8" fill="#161616" stroke="#3a3a3a"/>
+<text x="139.33333333333331" y="51.0" class="t" font-size="15">MCP</text>
+<rect x="264.66666666666663" y="24" width="230.66666666666666" height="44" rx="8" fill="#161616" stroke="#3a3a3a"/>
+<text x="379.99999999999994" y="51.0" class="t" font-size="15">REST API</text>
+<rect x="505.3333333333333" y="24" width="230.66666666666666" height="44" rx="8" fill="#161616" stroke="#3a3a3a"/>
+<text x="620.6666666666666" y="51.0" class="t" font-size="15">CLI · bin/mem</text>
+<path d="M380.0 74.0 L380.0 92.0 M375.5 86.5 L380.0 92.0 L384.5 86.5" class="a"/><path d="M375.5 79.5 L380.0 74.0 L384.5 79.5" class="a"/>
+<rect x="24" y="98" width="712" height="70" rx="8" fill="#000000" stroke="#000000"/>
+<text x="380.0" y="129.0" class="t" font-size="16">Memory engine — local service (FastAPI)</text>
+<text x="380.0" y="150.0" class="s">index brought up to date before every answer · projects kept apart · 127.0.0.1, token</text>
+<path d="M380.0 174.0 L380.0 192.0 M375.5 186.5 L380.0 192.0 L384.5 186.5" class="a"/>
+<rect x="24.0" y="198" width="351.0" height="78" rx="8" fill="#161616" stroke="#3a3a3a"/>
+<text x="199.5" y="233.0" class="t" font-size="15">Meaning search</text>
+<text x="199.5" y="254.0" class="s">Qwen3-Embedding-0.6B · other words, other language</text>
+<rect x="385.0" y="198" width="351.0" height="78" rx="8" fill="#161616" stroke="#3a3a3a"/>
+<text x="560.5" y="233.0" class="t" font-size="15">Full-text search</text>
+<text x="560.5" y="254.0" class="s">PostgreSQL full text · the question's words</text>
+<rect x="24.0" y="286" width="351.0" height="78" rx="8" fill="#161616" stroke="#3a3a3a"/>
+<text x="199.5" y="321.0" class="t" font-size="15">Code names, exact and fuzzy</text>
+<text x="199.5" y="342.0" class="s">pg_trgm · finds a name with a typo</text>
+<rect x="385.0" y="286" width="351.0" height="78" rx="8" fill="#161616" stroke="#3a3a3a"/>
+<text x="560.5" y="321.0" class="t" font-size="15">Code graph</text>
+<text x="560.5" y="342.0" class="s">definitions, callers, callees · from an export file</text>
+<path d="M380.0 370.0 L380.0 388.0 M375.5 382.5 L380.0 388.0 L384.5 382.5" class="a"/>
+<rect x="24" y="394" width="712" height="44" rx="8" fill="#161616" stroke="#3a3a3a"/>
+<text x="380.0" y="421.0" class="t" font-size="15">Reciprocal rank fusion — the four lists merged by rank</text>
+<path d="M380.0 444.0 L380.0 462.0 M375.5 456.5 L380.0 462.0 L384.5 456.5" class="a"/>
+<rect x="24" y="468" width="712" height="62" rx="8" fill="#161616" stroke="#3a3a3a"/>
+<text x="380.0" y="495.0" class="t" font-size="15">Qwen3-Reranker-0.6B</text>
+<text x="380.0" y="516.0" class="s">re-reads the top 10 candidates against the question (20 in deep mode)</text>
+<path d="M380.0 536.0 L380.0 554.0 M375.5 548.5 L380.0 554.0 L384.5 548.5" class="a"/>
+<rect x="24" y="560" width="712" height="62" rx="8" fill="#161616" stroke="#3a3a3a"/>
+<text x="380.0" y="587.0" class="t" font-size="15">Match grade</text>
+<text x="380.0" y="608.0" class="s">sure · matched by meaning — check · weak match · nothing found</text>
+<path d="M380.0 628.0 L380.0 646.0 M375.5 640.5 L380.0 646.0 L384.5 640.5" class="a"/>
+<rect x="24" y="652" width="712" height="66" rx="8" fill="#242424" stroke="#4a4a4a"/>
+<text x="380.0" y="681.0" class="t" font-size="15">Answer builder</text>
+<text x="380.0" y="702.0" class="s">two passages quoted · the rest as addresses · code links with call lines · decisions · notes</text>
+<line x1="24" y1="736" x2="736" y2="736" stroke="#3a3a3a"/>
+<rect x="24" y="754" width="351.0" height="66" rx="8" fill="#000000" stroke="#000000"/>
+<text x="199.5" y="783.0" class="t" font-size="15">PostgreSQL 17</text>
+<text x="199.5" y="804.0" class="s">pgvector + pg_trgm + full text · one container</text>
+<rect x="385.0" y="754" width="351.0" height="66" rx="8" fill="#000000" stroke="#000000"/>
+<text x="560.5" y="783.0" class="t" font-size="15">llama.cpp</text>
+<text x="560.5" y="804.0" class="s">two local model processes · stop when idle</text>
+</svg>

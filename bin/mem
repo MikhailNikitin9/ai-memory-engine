@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# `mem` from any folder: put this file's directory on PATH or call it by full path.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ "${1:-}" = setup ] && [ "${2:-}" != --check ]; then
+    # `mem setup` is the only step that may use the network: it also installs the Python environment,
+    # exactly as the lock file pins it.
+    command -v uv >/dev/null || { echo "mem setup: uv is required (https://docs.astral.sh/uv/)" >&2; exit 2; }
+    (cd "$ROOT" && uv sync --frozen --quiet) || { echo "mem setup: uv sync failed" >&2; exit 2; }
+    echo "python    environment matches uv.lock"
+fi
+[ -x "$ROOT/.venv/bin/mem" ] || { echo "mem: not installed; run $ROOT/bin/mem setup" >&2; exit 3; }
+MEMORY_ENGINE_HOME="$ROOT" exec "$ROOT/.venv/bin/mem" "$@"

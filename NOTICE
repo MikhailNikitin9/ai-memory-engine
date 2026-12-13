@@ -1,0 +1,12 @@
+Memory engine
+Copyright 2026 The memory engine authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository holds no third-party code. `bin/mem setup` downloads, to the user's machine, components that
+keep their own licences:
+
+- Qwen3-Embedding-0.6B (GGUF) and Qwen3-Reranker-0.6B (GGUF) — Apache-2.0
+- llama.cpp — MIT
+- PostgreSQL with pgvector (container image) — PostgreSQL License
+- Python packages listed in uv.lock — each under its own licence

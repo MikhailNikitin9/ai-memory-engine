@@ -1,0 +1,12 @@
+[project]
+name = "fixture-library"
+description = "a small book lending service used as test data"
+
+[documents]
+roots = ["docs", "README.md", "credentials"]
+exclude = ["docs/drafts/**"]
+history = ["docs/archive/**", "**/LOG.md"]
+never = ["credentials/**"]
+
+[eval]
+questions = "memory-eval.yml"

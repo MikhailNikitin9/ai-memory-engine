@@ -1,0 +1,24 @@
+name: memory-engine
+
+services:
+  postgres:
+    # Pinned by digest; `mem setup` pulls it, `bin/up` never does.
+    image: pgvector/pgvector:pg17@sha256:7ae6051efd0e60444282c27c7e141af07f322ce033300e727a49c3dd11075e38
+    container_name: memory-engine
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30"]
+    environment:
+      POSTGRES_USER: memory
+      POSTGRES_DB: memory
+      POSTGRES_PASSWORD: ${MEMORY_ENGINE_DB_PASSWORD:?start with bin/up}
+    ports:
+      - "127.0.0.1:${MEMORY_ENGINE_DB_PORT:-5460}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U memory -d memory"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

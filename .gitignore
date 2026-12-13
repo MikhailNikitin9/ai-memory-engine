@@ -1,0 +1,27 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.cache/
+*.egg-info/
+dist/
+.env
+.env.*
+*.gguf
+.DS_Store
+.mypy_cache/
+.ruff_cache/
+*.log
+
+# local working files, not part of the product
+.claude/
+CLAUDE.local.md
+docs/STATE.md
+private/
+stopped-containers-*.txt
+.memory/
+.idea/
+.vscode/
+docs/PLAN.md
+docs/decisions.md
+graphify-out/

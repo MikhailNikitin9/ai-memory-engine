@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Starts the engine's own Postgres container and the local service. Safe to run again: it changes nothing
+# that is already in place.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CONF="${MEMORY_ENGINE_CONFIG_DIR:-$HOME/.config/memory-engine}"
+PORT="${MEMORY_ENGINE_PORT:-8460}"
+export MEMORY_ENGINE_DB_PORT="${MEMORY_ENGINE_DB_PORT:-5460}"
+PID_FILE="$CONF/service.pid"
+LOG_FILE="$CONF/service.log"
+
+umask 077
+mkdir -p "$CONF"
+chmod 700 "$CONF"
+for name in db_password token; do
+    if [ ! -s "$CONF/$name" ]; then
+        openssl rand -hex 32 > "$CONF/$name"
+        echo "generated $CONF/$name"
+    fi
+    chmod 600 "$CONF/$name"
+done
+
+# No network here: what has to be downloaded is installed by `mem setup`.
+if [ ! -x "$ROOT/.venv/bin/python" ]; then
+    echo "bin/up: not installed; run $ROOT/bin/mem setup" >&2
+    exit 1
+fi
+
+MEMORY_ENGINE_DB_PASSWORD="$(cat "$CONF/db_password")" \
+    docker compose -f "$ROOT/compose.yml" up -d --wait --pull never >/dev/null 2>"$CONF/compose.log" || {
+    echo "bin/up: the database container did not start (image missing? run bin/mem setup); see $CONF/compose.log" >&2
+    exit 1
+}
+echo "database  127.0.0.1:$MEMORY_ENGINE_DB_PORT (container memory-engine)"
+
+healthy() {
+    curl --noproxy '*' -fsS -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1
+}
+
+running() {
+    [ -s "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null \
+        && ps -o command= -p "$(cat "$PID_FILE")" | grep -q "memory_engine.api.rest"
+}
+
+if running && healthy; then
+    echo "service   127.0.0.1:$PORT (pid $(cat "$PID_FILE"), already running)"
+    exit 0
+fi
+if running; then
+    kill "$(cat "$PID_FILE")" 2>/dev/null || true
+    sleep 1
+fi
+
+cd "$ROOT"
+MEMORY_ENGINE_HOME="$ROOT" MEMORY_ENGINE_CONFIG_DIR="$CONF" MEMORY_ENGINE_PORT="$PORT" \
+    nohup "$ROOT/.venv/bin/python" -m memory_engine.api.rest >>"$LOG_FILE" 2>&1 &
+echo $! > "$PID_FILE"
+for _ in $(seq 1 60); do
+    if healthy; then
+        echo "service   127.0.0.1:$PORT (pid $(cat "$PID_FILE"), started)"
+        exit 0
+    fi
+    running || break
+    sleep 0.5
+done
+echo "bin/up: the service did not become healthy; see $LOG_FILE" >&2
+tail -n 5 "$LOG_FILE" >&2 || true
+exit 1

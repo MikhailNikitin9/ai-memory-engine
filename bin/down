@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Stops the local service and the engine's own Postgres container. Data and credentials stay.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CONF="${MEMORY_ENGINE_CONFIG_DIR:-$HOME/.config/memory-engine}"
+PID_FILE="$CONF/service.pid"
+
+if [ -s "$PID_FILE" ]; then
+    PID="$(cat "$PID_FILE")"
+    # Only ever stop our own service process.
+    if kill -0 "$PID" 2>/dev/null && ps -o command= -p "$PID" | grep -q "memory_engine.api.rest"; then
+        kill "$PID"
+        echo "service   stopped (pid $PID)"
+    fi
+    rm -f "$PID_FILE"
+fi
+
+# The service stops its models itself; this only catches one left behind by a killed service.
+for MODEL_PID_FILE in "$CONF/embedding.pid" "$CONF/reranker.pid"; do
+    if [ -s "$MODEL_PID_FILE" ]; then
+        PID="$(cat "$MODEL_PID_FILE")"
+        for _ in 1 2 3 4 5 6; do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done
+        if kill -0 "$PID" 2>/dev/null && ps -o command= -p "$PID" | grep -q "llama-server"; then
+            kill "$PID"
+            echo "model     stopped (pid $PID)"
+        fi
+        rm -f "$MODEL_PID_FILE"
+    fi
+done
+
+MEMORY_ENGINE_DB_PASSWORD=unused docker compose -f "$ROOT/compose.yml" stop >/dev/null 2>&1 || true
+echo "database  stopped (container memory-engine, data kept)"

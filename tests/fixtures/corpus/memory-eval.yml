@@ -1,0 +1,39 @@
+questions:
+  - q: "How long can a reader keep a borrowed book?"
+    path: docs/lending.md
+    heading: "Loan period"
+    leg: fulltext
+    kind: words
+  - q: "What happens when a book is returned late?"
+    path: docs/lending.md
+    heading: "Late returns"
+    leg: fulltext
+    kind: words
+  - q: "Сколько живёт сессия читателя?"
+    path: docs/sessions.md
+    heading: "Срок жизни сессии"
+    leg: fulltext
+    kind: words
+  - q: "как завершаются сессии при смене пароля"
+    path: docs/sessions.md
+    heading: "Завершение сессий"
+    leg: fulltext
+    kind: wordform
+  - q: "LoanScheduler"
+    path: docs/architecture.md
+    heading: "Background jobs"
+    leg: exact
+    kind: identifier
+  - q: "where is LoanSchedular configured"
+    path: docs/architecture.md
+    heading: "Background jobs"
+    leg: exact
+    kind: identifier
+  - q: "renew_lo"
+    path: docs/api.md
+    heading: "Renew a loan"
+    leg: exact
+    kind: identifier
+  - q: "Which Kubernetes ingress controller terminates TLS?"
+    expect: none
+    kind: none

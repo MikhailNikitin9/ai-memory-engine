@@ -1,0 +1,72 @@
+Token usage per call to the model, read from the client's session logs. 2026-12-13, model claude-fable-5-2.
+Columns: input · cache write · cache read · output.
+Cost units = input + cache write x 1.25 + cache read x 0.1 + output x 5.
+Session ids, prompts and tool results are left out.
+
+== Comparison 1 (8 questions)
+
+A - without the engine. Tools: 3 shell calls, 39 688 characters of results.
+   2  33252   50016   921
+   2   5249   83268  1031
+   2   6605   88517   708
+   2   8226   95122  2639
+ context 83 268 -> 103 348, growth 20 080; output 5 299
+
+B - with the engine. Tools: 8 memory_search, 29 105 characters of results.
+ (first three calls: looking for the questions, missing from the prompt - not counted)
+   2  33234   50016   798
+   2   2119   83250   153
+   2    745   85369   338
+ (counted)
+   4    213   86452  1039
+   2  14480   86665  2249
+ growth 14 693; output 3 288
+
+== Comparison 2 (12 questions)
+
+A - without the engine. 78 s. Tools: 10 shell calls, 44 896 characters of results.
+ totals: input 24, cache write 70 195, cache read 1 131 525, output 7 655, calls 12
+ context 84 658 -> 110 609, growth 25 951; cost units 239 195
+   2  44244   40414   801
+   2   1888   84658   803
+   2   6881   86546   836
+   2   3930   93427   748
+   2   1822   97357   394
+   2   1432   99179   353
+   2   1714  100611   312
+   2   2379  102325   347
+   2    852  104704   220
+   2   1091  105556   758
+   2   3454  106647   419
+   2    508  110101  1664
+
+B - with the engine. 89 s. Tools: 13 memory_search (23 568 characters), 11 line reads (9 627),
+    1 grep, 1 tool load; 33 548 characters of results.
+ totals: input 12, cache write 65 213, cache read 515 751, output 6 599, calls 6
+ context 84 714 -> 105 627, growth 20 913; cost units 166 098
+   2  44300   40414    62
+   2    541   84714  1810
+   2  10639   85255  2258
+   2   8465   95894   195
+   2    756  104359   454
+   2    512  105115  1820
+
+== Measurement 3 (three arms, three runs each) - see MEASUREMENT-3.md
+Columns: label, calls to the model, context at the start, context growth, output tokens, input processed in all,
+cost units, cost units with the first call counted as a cache write, characters of tool results, seconds.
+
+M3-A1-r1  9  84502  27139  5057  895246  196735  243213  55613  51
+M3-A1-r2  14  84768  30489  7131  1418739  250028  310100  56740  72
+M3-A1-r3  7  84766  20918  4579  668602  151233  211305  40649  45
+M3-A2-r1  9  84563  37545  6885  920231  220410  266889  79001  68
+M3-A2-r2  10  84821  28072  6326  999459  201349  261421  53062  63
+M3-A2-r3  11  84788  36944  6181  1160383  226884  286955  75366  63
+M3-B-r1  5  84598  27538  3913  499982  152050  198529  54627  61
+M3-B-r2  6  84856  28931  4132  616719  153126  213198  58586  82
+M3-B-r3  5  84848  30866  3927  507379  143382  203453  63311  81
+
+== Measurement 4 (engine with the short layout, three runs) - see MEASUREMENT-3.md, last section
+
+M4-B-r1  5  84982  21507  4421  481799  146278  192756  40990  125
+M4-B-r2  5  84985  22025  4533  482593  147516  193995  41862  120
+M4-B-r3  5  84987  23296  4301  484158  147977  194455  45346  121

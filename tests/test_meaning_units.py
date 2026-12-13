@@ -20,6 +20,7 @@ from memory_engine.domain.config import preset, with_options
 from memory_engine.domain.models import Checkout, Hit, Scope, SyncReport
 from memory_engine.errors import EngineError, LegUnavailable
 from memory_engine.pipeline.search import search
+from memory_engine.pipeline.stats import SHARE_URL
 from memory_engine.pipeline.vectors import VectorIndexer
 
 CHECKOUT = Checkout(1, 1, "p", "/tmp/p", "abc")
@@ -252,4 +253,6 @@ def test_only_setup_uses_the_network() -> None:
         text = path.read_text()
         if path.name in ("install.py", "setup.py"):
             continue
+        # The share link of `mem stats --share` is printed for the user to open; the engine never requests it.
+        text = text.replace(f'SHARE_URL = "{SHARE_URL}"', "")
         assert "https://" not in text and "docker pull" not in text and "uv sync" not in text, path.name

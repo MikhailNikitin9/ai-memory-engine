@@ -86,10 +86,12 @@ def overview(db: Database, root: str | None = None, provider_id: str = "") -> di
     return out
 
 
-def log_query(db: Database, checkout: Checkout, config: dict[str, Any], answer: Answer) -> None:
+def log_query(db: Database, checkout: Checkout, config: dict[str, Any], answer: Answer,
+              session: str | None = None, client: str | None = None) -> None:  # fmt: skip
     db.execute(
-        "INSERT INTO query_log (project_id, checkout_id, config, leg_ms, hits, out_tokens) "
-        "VALUES (%s, %s, %s, %s, %s, %s)",
+        "INSERT INTO query_log (project_id, checkout_id, config, leg_ms, hits, out_tokens, match, total_ms, "
+        "rerank_ms, session, client) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         (checkout.project_id, checkout.id, Jsonb(config),
-         Jsonb({k: round(v, 1) for k, v in answer.leg_ms.items()}), len(answer.fragments), answer.tokens),
+         Jsonb({k: round(v, 1) for k, v in answer.leg_ms.items()}), len(answer.fragments), answer.tokens,
+         answer.match, answer.total_ms, answer.rerank_ms if answer.reranked else None, session, client),
     )  # fmt: skip

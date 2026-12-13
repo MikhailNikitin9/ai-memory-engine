@@ -18,7 +18,7 @@ import pytest
 from pydantic import BaseModel
 
 from memory_engine.api import mcp
-from memory_engine.api.rest import SearchRequest, StatusRequest, error_reply
+from memory_engine.api.rest import SearchRequest, StatsRequest, StatusRequest, error_reply
 from memory_engine.cli import mcp_stdio
 from memory_engine.cli.client import Client
 from memory_engine.errors import EngineError
@@ -112,8 +112,9 @@ def test_unknown_tool_and_malformed_requests_are_json_rpc_errors(message: Any, c
 
 
 def test_tool_schemas_name_exactly_the_arguments_of_the_rest_requests() -> None:
-    for tool, request in ((mcp.SEARCH, SearchRequest), (mcp.STATUS, StatusRequest)):
-        fields = {field.alias or name for name, field in request.model_fields.items()}
+    for tool, request in ((mcp.SEARCH, SearchRequest), (mcp.STATUS, StatusRequest), (mcp.STATS, StatsRequest)):
+        # Who asks comes from the request headers, never from the model: no schema names it.
+        fields = {field.alias or name for name, field in request.model_fields.items()} - set(mcp.IDENTITY_HEADERS)
         required = {field.alias or name for name, field in request.model_fields.items() if field.is_required()}
         assert set(tool["schema"]["properties"]) == fields
         assert set(tool["schema"].get("required", [])) == required
@@ -167,7 +168,7 @@ def test_handshake_and_tool_list_over_http(client: Any) -> None:
     done = client.post("/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"})
     assert done.status_code == 202 and done.content == b""
     tools = {t["name"]: t for t in post(client, rpc("tools/list", request_id=2))["result"]["tools"]}
-    assert set(tools) == {"memory_search", "memory_status", "memory_remember"}
+    assert set(tools) == {"memory_search", "memory_status", "memory_remember", "memory_stats"}
     schema = tools["memory_search"]["inputSchema"]
     assert schema["type"] == "object" and schema["required"] == ["checkout", "query"]
     assert set(schema["properties"]) == {"checkout", "query", "preset", "history", "in", "budget", "rerank",
@@ -275,12 +276,14 @@ def test_stdio_shim_round_trip_against_a_listening_service(
         assert server.started
         arguments = {"checkout": str(root), "query": "How long can a reader keep a borrowed book?"}
         messages = [
-            rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}}, 1),
+            rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                               "clientInfo": {"name": "test-client"}}, 1),
             {"jsonrpc": "2.0", "method": "notifications/initialized"},
             rpc("tools/list", request_id=2),
             rpc("tools/call", {"name": "memory_search", "arguments": arguments}, 3),
             rpc("tools/call", {"name": "memory_search", "arguments": {**arguments, "checkout": str(tmp_path)}}, 4),
             rpc("tools/call", {"name": "memory_forget"}, 5),
+            rpc("tools/call", {"name": "memory_stats", "arguments": {}}, 6),
         ]
         env = {**os.environ, "MEMORY_ENGINE_CONFIG_DIR": str(config), "MEMORY_ENGINE_PORT": str(port)}
         done = subprocess.run(
@@ -294,12 +297,18 @@ def test_stdio_shim_round_trip_against_a_listening_service(
     assert done.returncode == 0, done.stderr.decode()
     # Standard output is the protocol and nothing else: every line is one JSON-RPC reply.
     replies = [json.loads(line) for line in done.stdout.decode().splitlines()]
-    assert [r["id"] for r in replies] == [1, 2, 3, 4, 5]
+    assert [r["id"] for r in replies] == [1, 2, 3, 4, 5, 6]
     assert all(r["jsonrpc"] == "2.0" for r in replies)
     assert replies[0]["result"]["protocolVersion"] == "2025-06-18"
-    assert {t["name"] for t in replies[1]["result"]["tools"]} == {"memory_search", "memory_status", "memory_remember"}
+    assert {t["name"] for t in replies[1]["result"]["tools"]} == {"memory_search", "memory_status",
+                                                                 "memory_remember", "memory_stats"}  # fmt: skip
     assert replies[2]["result"]["isError"] is False
     assert "docs/lending.md" in replies[2]["result"]["content"][0]["text"]
     assert replies[3]["result"]["isError"] is True and "memory.toml" in replies[3]["result"]["content"][0]["text"]
     assert replies[4]["error"]["code"] == mcp.INVALID_PARAMS
+    # One run of the shim is one session: its one answered search is what `memory_stats` counts.
+    counted = replies[5]["result"]["content"][0]["text"].splitlines()
+    assert counted[0].startswith("# memory engine · this session (since ") and counted[1].startswith("queries 1 ·")
+    logged = db.fetch("SELECT session, client FROM query_log")
+    assert len(logged) == 1 and logged[0]["client"] == "test-client" and len(logged[0]["session"]) == 32
     assert "shim-token" not in done.stdout.decode() + done.stderr.decode()

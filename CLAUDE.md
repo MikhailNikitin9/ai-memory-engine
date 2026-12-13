@@ -54,6 +54,8 @@ sql/           schema changes, applied when the service starts
   of that project.
 - `bin/mem eval --checkout PATH` — control questions of that project; exits 1 below the pass line.
 - `bin/mem status --checkout PATH`
+- `bin/mem stats [--checkout PATH] [--all] [--today|--week|--month] [--json] [--export FILE] [--share]` —
+  counts of what the engine did (never a saving); `--export` is anonymous; `--share` prints a link and sends nothing.
 - `bin/mem mcp` — MCP over stdin/stdout for clients without HTTP; the service itself serves MCP at `/mcp`.
 - `uv run pytest -q` — all tests (database tests skip when it is down).
 - `uv run ruff check . && uv run mypy`

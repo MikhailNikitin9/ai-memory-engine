@@ -26,10 +26,12 @@ def down_text(exc: ServiceDown) -> str:
 class Client:
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or Settings()
+        self.headers: dict[str, str] = {}  # sent with every request
 
     def _call(self, method: str, path: str, body: dict[str, Any] | None, timeout: float) -> dict[str, Any]:
         try:
-            headers = {"Authorization": f"Bearer {self.settings.token()}", "Content-Type": "application/json"}
+            headers = {"Authorization": f"Bearer {self.settings.token()}", "Content-Type": "application/json",
+                       **self.headers}  # fmt: skip
         except ConfigError as exc:
             raise ServiceDown(str(exc)) from exc
         data = json.dumps(body).encode() if body is not None else None

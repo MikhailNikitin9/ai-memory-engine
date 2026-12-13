@@ -24,6 +24,7 @@ from memory_engine.adapters import project_config
 from memory_engine.adapters.git import GitRepository
 from memory_engine.adapters.llamacpp.embedding import LlamaEmbeddingProvider
 from memory_engine.adapters.llamacpp.reranker import LlamaReranker
+from memory_engine.adapters.postgres import stats as pg_stats
 from memory_engine.adapters.postgres import status as pg_status
 from memory_engine.adapters.postgres.db import Database, is_unavailable
 from memory_engine.adapters.postgres.graph import DecisionNotes, GraphRetriever
@@ -45,6 +46,7 @@ from memory_engine.domain.models import Note, Scope, commits_differ
 from memory_engine.errors import EngineError
 from memory_engine.pipeline import indexing
 from memory_engine.pipeline import notes as session_notes
+from memory_engine.pipeline import stats as usage_stats
 from memory_engine.pipeline.search import search
 from memory_engine.pipeline.vectors import VectorIndexer
 from memory_engine.ports import EmbeddingProvider, Reranker, Retriever
@@ -65,10 +67,22 @@ class SearchRequest(BaseModel):
     budget: int | None = Field(default=None, ge=300, le=1500)
     rerank: bool | None = None
     detail: Literal["short", "full"] = "short"
+    # Who asks, for the usage statistics. Anything that is not a short plain label is ignored, not refused.
+    session: Any = None
+    client: Any = None
 
 
 class StatusRequest(BaseModel):
     checkout: str | None = None
+
+
+class StatsRequest(BaseModel):
+    checkout: str | None = None
+    # Left out: this session when the request names one, else the project of the checkout.
+    scope: Literal["session", "project", "all"] | None = None
+    period: Literal["today", "week", "month", "all"] = "all"
+    session: Any = None
+    client: Any = None  # sent by the stdio shim with every call; not used here
 
 
 class RememberRequest(BaseModel):
@@ -252,7 +266,8 @@ def create_app(settings: Settings | None = None, database: Database | None = Non
         answer = search(req.query, scope, config, retrievers, unavailable, report, partial, state["notes"],
                         state["reranker"], state["note_store"], repository, CheckoutCode(project.never),
                         state["sections"])
-        pg_status.log_query(state["db"], checkout, config.to_json(), answer)
+        pg_status.log_query(state["db"], checkout, config.to_json(), answer,
+                            usage_stats.label(req.session), usage_stats.label(req.client))  # fmt: skip
         return asdict(answer)
 
     @app.post("/notes")
@@ -316,12 +331,41 @@ def create_app(settings: Settings | None = None, database: Database | None = Non
             **overview,
         }  # fmt: skip
 
+    @app.post("/stats")
+    def post_stats(req: StatsRequest) -> dict[str, Any]:
+        session = usage_stats.label(req.session)
+        scope = req.scope or ("session" if session else "project")
+        if scope == "session" and session is None:
+            raise EngineError("scope session needs a session; ask for scope project (with a checkout) or all")
+        name = project_config.load(_root(req.checkout)).name if req.checkout and scope != "all" else None
+        if scope == "project" and name is None:
+            raise EngineError("scope project needs a checkout; scope all counts every project")
+        db, only = state["db"], session if scope == "session" else None
+        since = usage_stats.since(req.period, time.time())
+        if name is None:
+            projects = pg_stats.by_project(db, only, since)
+            total = pg_stats.usage(db, None, only, since)
+        else:
+            # A project nothing was asked about yet has no row: 0 matches no project.
+            total = pg_stats.usage(db, pg_stats.project_id(db, name) or 0, only, since)
+            projects = [(name, total)] if total.queries else []
+        where = "all projects" if scope == "all" else f"project {name}" if name else ""
+        return {
+            "scope": scope,
+            "period": req.period,
+            "project": name,
+            "usage": asdict(total),
+            "projects": [{"name": project, **asdict(usage)} for project, usage in projects],
+            "text": usage_stats.render(total, where, req.period, session=scope == "session"),
+        }
+
     # The tools are the routes above: the text the CLI prints for a search, the status as JSON.
     mcp.mount(app, [
         mcp.Tool(**mcp.SEARCH, arguments=SearchRequest, run=lambda req: str(post_search(req)["text"])),
         mcp.Tool(**mcp.STATUS, arguments=StatusRequest,
                  run=lambda req: json.dumps(post_status(req), ensure_ascii=False, indent=2)),
         mcp.Tool(**mcp.REMEMBER, arguments=RememberRequest, run=lambda req: str(post_notes(req)["said"])),
+        mcp.Tool(**mcp.STATS, arguments=StatsRequest, run=lambda req: str(post_stats(req)["text"])),
     ], lambda exc: error_reply(exc)[1])  # fmt: skip
     return app
 

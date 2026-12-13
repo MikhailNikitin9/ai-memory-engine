@@ -129,6 +129,26 @@ REMEMBER: dict[str, Any] = {
     },
 }
 
+STATS: dict[str, Any] = {
+    "name": "memory_stats",
+    "description": (
+        "Usage counts of the memory engine: queries, tokens returned, answer time, match grades. "
+        "`scope`: this session (default), the project of `checkout`, or all projects. Facts only."
+    ),
+    "schema": {
+        "type": "object",
+        "properties": {
+            "checkout": {"type": "string", "description": "Absolute path of the project folder; optional."},
+            "scope": {"type": "string", "enum": ["session", "project", "all"]},
+            "period": {"type": "string", "enum": ["today", "week", "month", "all"], "default": "all"},
+        },
+    },
+}
+
+# Who asks, for the usage statistics: sent as request headers by the stdio shim (one run of it is one
+# session), given to every tool as arguments of these names, and never part of a tool's schema.
+IDENTITY_HEADERS = {"session": "x-memory-session", "client": "x-memory-client"}
+
 
 @dataclass(frozen=True)
 class Tool:
@@ -147,7 +167,8 @@ def _tool_result(text: str, failed: bool) -> dict[str, Any]:
     return {"content": [{"type": "text", "text": text}], "isError": failed}
 
 
-def _call(params: Any, tools: Mapping[str, Tool], error_text: Callable[[Exception], str]) -> dict[str, Any] | str:
+def _call(params: Any, tools: Mapping[str, Tool], error_text: Callable[[Exception], str],
+          identity: Mapping[str, Any]) -> dict[str, Any] | str:  # fmt: skip
     """The result of `tools/call`, or the reason the request itself is invalid."""
     if not isinstance(params, dict) or not isinstance(params.get("name"), str):
         return "tools/call needs params.name"
@@ -159,7 +180,7 @@ def _call(params: Any, tools: Mapping[str, Tool], error_text: Callable[[Exceptio
         return "params.arguments must be an object"
     # From here on every failure is the tool's own: the model reads it and can correct the call.
     try:
-        request = tool.arguments.model_validate(arguments)
+        request = tool.arguments.model_validate({**arguments, **identity})
     except ValidationError as exc:
         problems = "; ".join(f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors())
         return _tool_result(f"invalid arguments: {problems}", failed=True)
@@ -169,7 +190,8 @@ def _call(params: Any, tools: Mapping[str, Tool], error_text: Callable[[Exceptio
         return _tool_result(error_text(exc), failed=True)
 
 
-def handle(message: Any, tools: Mapping[str, Tool], error_text: Callable[[Exception], str]) -> dict[str, Any] | None:
+def handle(message: Any, tools: Mapping[str, Tool], error_text: Callable[[Exception], str],
+           identity: Mapping[str, Any] | None = None) -> dict[str, Any] | None:  # fmt: skip
     """One JSON-RPC message in, its response out; None when the message asks for no response."""
     if isinstance(message, list):
         return _error(None, INVALID_REQUEST, "Invalid Request: batches are not supported")
@@ -203,7 +225,7 @@ def handle(message: Any, tools: Mapping[str, Tool], error_text: Callable[[Except
             "tools": [{"name": t.name, "description": t.description, "inputSchema": t.schema} for t in tools.values()]
         }
     elif method == "tools/call":
-        called = _call(message.get("params"), tools, error_text)
+        called = _call(message.get("params"), tools, error_text, identity or {})
         if isinstance(called, str):
             return _error(request_id, INVALID_PARAMS, called)
         result = called
@@ -235,5 +257,6 @@ def mount(app: FastAPI, tools: Sequence[Tool], error_text: Callable[[Exception],
             text = f"Unsupported MCP-Protocol-Version {version}; this server speaks {PROTOCOL_VERSION}"
             return JSONResponse(_error(None, INVALID_REQUEST, text), status_code=400)
         # Off the event loop: a search indexes, embeds and may wait for the reranker.
-        reply = await run_in_threadpool(handle, message, by_name, error_text)
+        identity = {name: request.headers.get(header) for name, header in IDENTITY_HEADERS.items()}
+        reply = await run_in_threadpool(handle, message, by_name, error_text, identity)
         return Response(status_code=202) if reply is None else JSONResponse(reply)

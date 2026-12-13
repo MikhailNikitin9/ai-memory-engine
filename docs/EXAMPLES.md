@@ -9,7 +9,7 @@ with `…`.
 Contents: [Setting up](#1-setting-up) · [Documents](#2-searching-documents) ·
 [Honest answers](#3-honest-answers) · [Code graph](#4-code-graph) · [Decision log](#5-decision-log) ·
 [Filters and modes](#6-filters-and-modes) · [Session notes](#7-session-notes) · [Status](#8-status) ·
-[Control questions](#9-control-questions) · [MCP](#10-mcp) · [REST](#11-rest)
+[Control questions](#9-control-questions) · [MCP](#10-mcp) · [REST](#11-rest) · [Statistics](#12-statistics)
 
 ## 1. Setting up
 
@@ -389,8 +389,8 @@ printf '%s\n' \
   | mem mcp
 ```
 
-It answers with the protocol version `2025-06-18` and the server `memory-engine`, then the three tools
-`memory_search`, `memory_status`, `memory_remember`, then the same text a shell would get:
+It answers with the protocol version `2025-06-18` and the server `memory-engine`, then the four tools
+`memory_search`, `memory_status`, `memory_remember`, `memory_stats`, then the same text a shell would get:
 
 ```text
 # project library · HEAD 58b0568 · 4 matches
@@ -433,3 +433,59 @@ each fragment looks like this:
 
 Other routes: `POST /status`, `POST /notes`, `GET /notes`, `DELETE /notes/{id}`, `GET /health`. A request
 that carries an `Origin` header is refused, so a web page cannot call the service.
+
+## 12. Statistics
+
+What the engine did for a project — counts, never a claimed saving:
+
+```text
+$ mem stats
+# memory engine · project library · all time
+queries 6 · 2 sessions · tokens returned 1 441 (median 258) · answer time median 50 ms
+match: sure 5 · by meaning 0 · weak 0 · nothing found 1
+modes: fast 4 · default 2 · second model ran 2 times
+# counts of what the engine did. What a session saved is not measured here: that needs a run without the engine to compare with.
+```
+
+Inside an agent session the tool `memory_stats` answers for that session only:
+
+```json
+{"name": "memory_stats", "arguments": {"checkout": "/path/to/library"}}
+```
+
+```text
+# memory engine · project library · this session (since 22:42)
+queries 2 · tokens returned 528 (median 264) · answer time median 50 ms
+match: sure 2 · by meaning 0 · weak 0 · nothing found 0
+modes: fast 2 · second model ran 0 times
+```
+
+Other scopes and periods:
+
+```bash
+mem stats --week          # the last seven days
+mem stats --all --month   # every project of this machine, the last thirty days
+mem stats --json          # the same numbers for a script
+```
+
+**An anonymous report to share** — numbers only; project names are replaced:
+
+```text
+$ mem stats --export report.json
+$ cat report.json
+{"engine": "0.2.0", "platform": {"system": "Darwin", "machine": "arm64"}, "period": "all",
+ "projects": [{"project": "project-1", "queries": 6, "sessions": 2, "tokens": 1441, "tokens_median": 257.5,
+               "match": {"sure": 5, "none": 1}, "presets": {"fast": 4, "default": 2}, "reranked": 2, …}]}
+```
+
+```text
+$ mem stats --share
+memory engine 0.2.0 on Darwin arm64, all time
+project-1: 6 queries, 2 sessions, 1 441 tokens returned (median 258), answer time median 50 ms; match: sure 5, …
+
+nothing is sent until you open the link and press send:
+https://t.me/share/url?url=…&text=…
+```
+
+The link opens your own Telegram with the text filled in; you choose the chat. The engine sends nothing.
+

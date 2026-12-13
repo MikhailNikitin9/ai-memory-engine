@@ -125,7 +125,7 @@ Use the absolute path of `ENGINE`. Another MCP client: register a stdio server w
 `ENGINE/bin/mem` and the argument `mcp`. No token goes into any client file — the program reads it itself.
 
 Check: `claude mcp list` shows `memory`. Tools appear in sessions started after this: `memory_search`,
-`memory_status`, `memory_remember`.
+`memory_status`, `memory_remember`, `memory_stats`.
 
 ## 7. Tell the user
 
@@ -143,6 +143,8 @@ disconnect.
   `matched by meaning` — check the passage; a graph warning — code links may be outdated.
 - Faster and cheaper variants: `"rerank": false`, `"preset": "fast"`. Narrower: `"in": "docs/api/"`.
 - `memory_remember` keeps a short note for later sessions. Never put a password, token or key in it.
+- When the user asks how much the engine was used, call `memory_stats`. It reports counts, not a saving —
+  do not turn its numbers into a claim about money or tokens saved.
 
 ## Disconnect
 

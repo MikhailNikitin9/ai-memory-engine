@@ -59,7 +59,8 @@ $ bin/mem search "how do I export customers to a spreadsheet"
 
 Contents: [Goal](#goal) · [Results](#results) · [Requirements](#requirements) ·
 [Install](#install) · [Architecture](#architecture) · [Connect a project](#connect-a-project) ·
-[MCP](#mcp) · [Turning parts on and off](#turning-parts-on-and-off) · [Updating](#updating) ·
+[MCP](#mcp) · [Turning parts on and off](#turning-parts-on-and-off) ·
+[Usage statistics](#usage-statistics) · [Updating](#updating) ·
 [Commands](#commands) · [FAQ](#faq) · [Known limits](#known-limits) · [Development](#development) ·
 [License](#license)
 
@@ -277,7 +278,7 @@ it.
 
 ## MCP
 
-The engine gives an agent three tools: `memory_search`, `memory_status`, `memory_remember`.
+The engine gives an agent four tools: `memory_search`, `memory_status`, `memory_remember`, `memory_stats`.
 
 **Register — Claude Code, without touching the project.** Run inside the project folder; the registration
 is stored in your own Claude Code settings for this project, not in the repository:
@@ -318,6 +319,7 @@ one, use the shim.
 | | `history` | `true` includes files marked as history |
 | | `budget` | token budget of the answer |
 | `memory_status` | `checkout` (optional) | service, models, index, graph and notes |
+| `memory_stats` | `checkout` (optional), `scope`, `period` | what the engine did: queries, tokens returned, answer time, how sure the matches were — for this session (default), the project or all projects; today, week, month or all time |
 | `memory_remember` | `checkout`, `text` (required) | a short note for later sessions: at most 1 KB, checked for secrets, 30 days |
 | | `task`, `files`, `pin` | the task it belongs to; the files it is about; `true` — never expires |
 
@@ -380,6 +382,31 @@ Never put credentials in `memory_remember`.
 Not available yet: a per-project default for the preset or the second model (each request chooses), and a
 switch that hides `memory_remember` from an agent.
 
+## Usage statistics
+
+The engine counts what it does, per project and per agent session, and shows it on request — in a shell
+with `bin/mem stats`, or inside a session by asking the agent for the engine's statistics (it calls
+`memory_stats`):
+
+```text
+# memory engine · project library · this session (since 22:42)
+queries 2 · tokens returned 528 (median 264) · answer time median 50 ms
+match: sure 2 · by meaning 0 · weak 0 · nothing found 0
+modes: fast 2 · second model ran 0 times
+# counts of what the engine did. What a session saved is not measured here: that needs a run without the engine to compare with.
+```
+
+- **Facts only.** It never states a saving: one session cannot tell what the same work would have cost
+  without the engine. That is measured by comparing two runs — see [Results](#results).
+- **What is stored** for each query: time, mode, number of fragments, tokens returned, answer time, how
+  sure the match was, a random id of the session and the client's name. **The text of a question is not
+  stored.** Runs of `bin/mem eval` are not counted.
+- **Sharing is your decision.** `bin/mem stats --export report.json` writes an anonymous report — numbers,
+  the engine's version and the platform; project names become `project-1`, `project-2`; no paths, no
+  session ids. `bin/mem stats --share` prints the same as a few lines of text and a link that opens your
+  own Telegram with the text filled in: you choose the chat and press send. The engine itself sends
+  nothing.
+
 ## Updating
 
 ```bash
@@ -413,6 +440,10 @@ bin/mem search SymbolName                 # a code name: its definition, and the
 bin/mem remember "short note" [--task T] [--files a,b] [--pin]   # a note for later sessions (≤ 1 KB, 30 days)
 bin/mem notes                             # list the project's notes
 bin/mem forget ID                         # delete one
+
+bin/mem stats [--all] [--today|--week|--month] [--json]   # what the engine did: queries, tokens returned, time, matches
+bin/mem stats --export FILE               # the same as an anonymous report: numbers only, no names or paths
+bin/mem stats --share                     # the report as text, with a link to send it from your own Telegram
 
 bin/mem eval                              # the project's control questions; exit 1 below the pass line
 bin/mem mcp                               # MCP over stdin / stdout (what a client runs)

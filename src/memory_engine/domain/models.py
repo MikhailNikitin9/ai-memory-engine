@@ -265,3 +265,20 @@ class Answer:
     text: str = ""
     tokens: int = 0
     total_ms: float = 0.0
+
+
+@dataclass(frozen=True)
+class Usage:
+    """Counts over the query log for one filter. Rows older than a column count under "not recorded"."""
+
+    queries: int = 0
+    first: float | None = None
+    last: float | None = None
+    tokens: int = 0
+    tokens_median: float | None = None
+    ms_median: float | None = None  # over the rows that have the answer time
+    match: dict[str, int] = field(default_factory=dict)
+    presets: dict[str, int] = field(default_factory=dict)
+    reranked: int = 0
+    sessions: int = 0
+    clients: dict[str, int] = field(default_factory=dict)

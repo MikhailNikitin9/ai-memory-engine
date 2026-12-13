@@ -1,9 +1,12 @@
-"""`mem` — search, remember, notes, forget, eval, status, mcp, setup."""
+"""`mem` — search, remember, notes, forget, eval, stats, status, mcp, setup."""
 
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import json
+import os
+import platform
 import subprocess
 import sys
 import time
@@ -13,12 +16,13 @@ from typing import Any
 
 import yaml
 
+from memory_engine import __version__
 from memory_engine.adapters import project_config
 from memory_engine.cli import mcp_stdio
 from memory_engine.cli.client import EXIT_DOWN, Client, ServiceDown, down_text
 from memory_engine.cli.setup import cmd_setup
 from memory_engine.errors import EngineError
-from memory_engine.pipeline import evaluation
+from memory_engine.pipeline import evaluation, stats
 
 EXIT_USAGE = 2
 
@@ -30,8 +34,8 @@ def _checkout(arg: str | None) -> str:
     return str(root)
 
 
-def _search_body(args: argparse.Namespace, checkout: str, query: str) -> dict[str, Any]:
-    return {"checkout": checkout, "query": query, "preset": args.preset, "history": args.history,
+def _search_body(args: argparse.Namespace, checkout: str, query: str, client: str = "cli") -> dict[str, Any]:
+    return {"checkout": checkout, "query": query, "preset": args.preset, "history": args.history, "client": client,
             "in": args.in_, "budget": getattr(args, "budget", None),
             "rerank": False if args.no_rerank else None,
             "detail": "full" if getattr(args, "full", False) else "short"}  # fmt: skip
@@ -170,7 +174,7 @@ def cmd_eval(args: argparse.Namespace, client: Client) -> int:
     except (OSError, yaml.YAMLError, ValueError) as exc:
         raise EngineError(f"{path}: {exc}") from exc
 
-    first = client.call("POST", "/search", _search_body(args, checkout, questions[0].q))
+    first = client.call("POST", "/search", _search_body(args, checkout, questions[0].q, stats.EVAL_CLIENT))
     print(f"project {first['project']} · checkout {checkout} · HEAD {first['head'] or 'none'} · "
           f"preset {args.preset} · {len(questions)} questions")  # fmt: skip
     if first["missing"]:
@@ -179,12 +183,12 @@ def cmd_eval(args: argparse.Namespace, client: Client) -> int:
         print("left out of the ranking, first question: "
               + "; ".join(f"{k} ({v})" for k, v in first["left_out"].items()))  # fmt: skip
     for q in questions:  # warm-up pass: the numbers below are warm
-        client.call("POST", "/search", _search_body(args, checkout, q.q))
+        client.call("POST", "/search", _search_body(args, checkout, q.q, stats.EVAL_CLIENT))
 
     results = []
     for n, q in enumerate(questions, start=1):
         started = time.perf_counter()
-        answer = client.call("POST", "/search", _search_body(args, checkout, q.q))
+        answer = client.call("POST", "/search", _search_body(args, checkout, q.q, stats.EVAL_CLIENT))
         ms = (time.perf_counter() - started) * 1000
         rank = evaluation.rank_of(q, answer["fragments"], answer["weak"], answer["related"])
         results.append(evaluation.Result(q, rank, answer["tokens"], ms))
@@ -236,6 +240,45 @@ def cmd_eval(args: argparse.Namespace, client: Client) -> int:
     return 0 if s.passed else 1
 
 
+def _repository() -> str | None:
+    """The engine's repository as the installed package states it."""
+    try:
+        entries = importlib.metadata.metadata("memory-engine").get_all("Project-URL") or []
+    except importlib.metadata.PackageNotFoundError:
+        return None
+    for entry in entries:
+        name, _, url = entry.partition(",")
+        if name.strip().lower() == "repository" and url.strip():
+            return str(url.strip())
+    return None
+
+
+def cmd_stats(args: argparse.Namespace, client: Client) -> int:
+    body = {"scope": "all" if args.all else "project", "period": args.period,
+            "checkout": None if args.all else _checkout(args.checkout)}  # fmt: skip
+    found = client.call("POST", "/stats", body)
+    if not (args.export or args.share):
+        print(json.dumps(found, ensure_ascii=False, indent=2) if args.json else found["text"])
+        return 0
+    report = stats.anonymous(found["projects"], args.period, __version__, platform.system(), platform.machine())
+    if args.export:
+        try:
+            fd = os.open(args.export, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        except OSError as exc:
+            raise EngineError(f"cannot write {args.export}: {exc.strerror}") from exc
+        os.fchmod(fd, 0o600)  # also when the file was already there
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            out.write(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+        print(f"wrote {args.export} — anonymous: counts per project-N, no project name, path or session id")
+    if args.share:
+        text, link = stats.share(report, _repository())
+        print(text)
+        if link:
+            print("\nnothing is sent until you open the link and press send:")
+            print(link)
+    return 0
+
+
 def cmd_mcp(_: argparse.Namespace, client: Client) -> int:
     mcp_stdio.serve(client, sys.stdin.buffer, sys.stdout.buffer)
     return 0
@@ -273,6 +316,20 @@ def _parser() -> argparse.ArgumentParser:
     e.add_argument("--questions", help="questions file (default: [eval] questions in memory.toml)")
     e.add_argument("--verbose", action="store_true", help="show expected and first hit for every question")
     e.set_defaults(run=cmd_eval)
+
+    a = sub.add_parser("stats", help="how much the engine was used and what it returned (counts only)")
+    common(a)
+    a.add_argument("--all", action="store_true", help="every project, not only the one of the checkout")
+    period = a.add_mutually_exclusive_group()
+    for name, words in stats.PERIODS.items():
+        if name != "all":
+            period.add_argument(f"--{name}", dest="period", action="store_const", const=name, help=words)
+    a.set_defaults(period="all")
+    a.add_argument("--json", action="store_true")
+    a.add_argument("--export", metavar="FILE", help="write an anonymous report (JSON, no project names) to FILE")
+    a.add_argument("--share", action="store_true",
+                   help="print the anonymous report and a link to send it yourself; the engine sends nothing")
+    a.set_defaults(run=cmd_stats)
 
     t = sub.add_parser("status", help="service, database and index state")
     common(t)

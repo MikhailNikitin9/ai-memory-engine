@@ -1,4 +1,4 @@
-"""`mem` — search, remember, notes, forget, eval, stats, status, mcp, setup."""
+"""`mem` — search, remember, notes, forget, eval, stats, status, connect, mcp, setup."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from memory_engine import __version__
 from memory_engine.adapters import project_config
 from memory_engine.cli import mcp_stdio
 from memory_engine.cli.client import EXIT_DOWN, Client, ServiceDown, down_text
+from memory_engine.cli.connect import cmd_connect
 from memory_engine.cli.setup import cmd_setup
 from memory_engine.errors import EngineError
 from memory_engine.pipeline import evaluation, stats
@@ -355,6 +356,14 @@ def _parser() -> argparse.ArgumentParser:
     f.add_argument("id", type=int)
     common(f)
     f.set_defaults(run=cmd_forget)
+
+    c = sub.add_parser("connect", help="look at a project and print what its agent should do to connect it "
+                                       "(reads only, changes nothing)")  # fmt: skip
+    c.add_argument("path", nargs="?", help="a folder of the project (default: here)")
+    c.add_argument("--check", action="store_true",
+                   help="one line per part of the connection; exit 1 when the settings or the index are missing")
+    c.add_argument("--json", action="store_true")
+    c.set_defaults(run=cmd_connect)
 
     m = sub.add_parser("mcp", help="MCP over stdin and stdout for clients without HTTP; forwards to the service")
     m.set_defaults(run=cmd_mcp)

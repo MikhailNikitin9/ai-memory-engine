@@ -29,7 +29,7 @@ src/memory_engine/
   pipeline/    chunker, hashing, fusion, match grade, answer builder, call lines, notes, secret check
   adapters/    postgres/ (all SQL) · llamacpp/ (models) · sources/ (markdown, code graph, decisions, code)
   api/         rest, mcp
-  cli/         mem, setup, the MCP stdio shim
+  cli/         mem, setup, connect, the MCP stdio shim
 sql/           schema changes, applied when the service starts
 ```
 
@@ -53,6 +53,8 @@ sql/           schema changes, applied when the service starts
 - `bin/mem notes [--checkout PATH]` — list the project's notes; `bin/mem forget ID [--checkout PATH]` — delete one
   of that project.
 - `bin/mem eval --checkout PATH` — control questions of that project; exits 1 below the pass line.
+- `bin/mem connect [PATH] [--check] [--json]` — read-only: prints a task for the project's agent (settings,
+  tools, rules); `--check` says whether the project is connected. It writes nothing into the project or a client's settings.
 - `bin/mem status --checkout PATH`
 - `bin/mem stats [--checkout PATH] [--all] [--today|--week|--month] [--json] [--export FILE] [--share]` —
   counts of what the engine did (never a saving); `--export` is anonymous; `--share` prints a link and sends nothing.

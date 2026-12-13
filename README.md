@@ -27,6 +27,26 @@ questions, three runs each; answers were marked by the person who ran the trial,
 - **Honest answers.** The index is brought up to date before every answer; when a part was not available,
   a quote was cut, the code graph is older than the checkout, or nothing was found, the answer says so.
 
+## Quick start
+
+Once per machine — install and start (about 2 GB, the only step that uses the network):
+
+```bash
+git clone https://github.com/MikhailNikitin9/ai-memory-engine.git && cd ai-memory-engine
+bin/mem setup && bin/up
+```
+
+Then, in the project you want to connect, ask your AI agent to run this and do what it prints:
+
+```bash
+/path/to/ai-memory-engine/bin/mem connect
+```
+
+`mem connect` changes nothing itself. It looks at the project and prints a task for the agent: what it
+found, the settings to create, how to register the tools, and the rule to add to the file the agent reads
+— each step with "ask your person first". When the agent is done, `mem connect --check` confirms it.
+Details: [Connect a project](#connect-a-project).
+
 ## What an answer looks like
 
 A question to the small test project in `tests/fixtures/` — two passages quoted, the rest as addresses to
@@ -57,9 +77,10 @@ $ bin/mem search "how do I export customers to a spreadsheet"
 > **AI agent asked to install or connect this engine?** Read [`QUICK_INSTALL.md`](QUICK_INSTALL.md) — the
 > steps in order, each with a check.
 
-Contents: [Goal](#goal) · [Results](#results) · [Requirements](#requirements) ·
+Contents: [Quick start](#quick-start) · [Goal](#goal) · [Results](#results) · [Requirements](#requirements) ·
 [Install](#install) · [Architecture](#architecture) · [Connect a project](#connect-a-project) ·
-[MCP](#mcp) · [Turning parts on and off](#turning-parts-on-and-off) ·
+[MCP](#mcp) · [Make agents use it](#make-agents-use-it) ·
+[Turning parts on and off](#turning-parts-on-and-off) ·
 [Usage statistics](#usage-statistics) · [Updating](#updating) ·
 [Commands](#commands) · [FAQ](#faq) · [Known limits](#known-limits) · [Development](#development) ·
 [License](#license)
@@ -208,8 +229,27 @@ The code layout and the dependency rule between its layers are in [`CLAUDE.md`](
 
 ## Connect a project
 
-Everything of the engine sits in **one folder, `.memory/`, in the project root**. The project's own files
-are not edited, and deleting the folder disconnects the project.
+Everything of the engine sits in **one folder, `.memory/`, in the project root**; deleting it disconnects
+the project. The only other change is optional: a short rule in the file your agent reads
+([Make agents use it](#make-agents-use-it)).
+
+**The short way — let the project's agent do it.** In the project folder:
+
+```bash
+/path/to/ai-memory-engine/bin/mem connect           # prints the task; changes nothing
+/path/to/ai-memory-engine/bin/mem connect --check   # afterwards: is everything in place?
+```
+
+`mem connect` writes nothing into the project or into a client's settings. It prints what it found (documents, existing settings, rules files, whether the
+tools are registered, whether the service answers) and the steps still missing, as a direct task for an AI
+agent: create the settings, hide `.memory/` from git, register the tools, append the rule to the right
+file. The agent makes the changes, fitted to the project, and asks you before each one; existing files are
+appended to, never replaced. `--check` prints one line per part and exits 1 while the settings or the
+index are missing — the index appears with the first question.
+
+Rules files it looks for: `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.cursor/rules/`.
+
+**By hand** — the same steps yourself:
 
 **1. Create `.memory/memory.toml`** — the smallest one that works:
 
@@ -265,6 +305,9 @@ questions = ".memory/questions.yml"          # the project's own control questio
 ```
 
 A `memory.toml` in the project root works too and wins over the folder.
+
+Then register the tools ([MCP](#mcp)) and tell the agent to ask the engine first
+([Make agents use it](#make-agents-use-it)) — without the second step an agent often keeps using `grep`.
 
 **Disconnect a project:**
 
@@ -326,15 +369,7 @@ one, use the shim.
 **What an answer looks like:** see [the example at the top](#what-an-answer-looks-like) and
 [`docs/EXAMPLES.md`](docs/EXAMPLES.md).
 
-**How an agent should use it.** The server sends its own short instructions to the client when it connects,
-so nothing has to be added to the project. To make the habit firmer, a project may add these lines to its
-agent rules (e.g. `CLAUDE.md`):
-
-```text
-Before reading files to find where something is described or defined, ask `memory_search` with the absolute
-path of this checkout; read a file only when the answer points to it or says it found nothing.
-Never put credentials in `memory_remember`.
-```
+**How an agent should use it:** see [Make agents use it](#make-agents-use-it).
 
 **How to read the marks in an answer:**
 
@@ -347,6 +382,54 @@ Never put credentials in `memory_remember`.
 | `[cut at line N; rest to line M]` | the quote is not the whole section; read the rest by its lines |
 | `graph of <date> … not the current HEAD` | code links may be outdated; refresh the graph export |
 | `not available: …` | a part of the search did not run; the answer is from the rest |
+
+## Make agents use it
+
+Connecting the project and registering the tools is not always enough: an agent that has `grep` at hand
+tends to keep using it. Three things make it ask the engine first. `bin/mem connect` prints all three
+as a task for the agent; below is the same by hand.
+
+**1. Register the tools** — see [MCP](#mcp). The server sends its own short instructions when a client
+connects, so with a client that passes them to the model nothing else is strictly required.
+
+**2. Put the rule into the file your agent reads at the start of every session.** This is the step that
+makes the habit reliable. Paste the block below and replace the engine path:
+
+```markdown
+## Project memory
+
+This project is indexed by a local memory engine (MCP server `memory`).
+
+- Before reading or grepping files to find where something is described, decided or defined, call
+  `memory_search` with `checkout` = the absolute path of this checkout and `query` = the question.
+- Read a file only when the answer points to it (`path:lines`) or says `nothing found`.
+- `matched by meaning` — check the passage before relying on it. `weak match` — treat as a guess.
+- When you learn something a later session will need, save it with `memory_remember` (one short note).
+  Never put a password, token or key in a note.
+- No MCP tools in this session? Use the shell: `/path/to/ai-memory-engine/bin/mem search "question"`.
+```
+
+| Agent | File it reads | To keep the project untouched |
+|---|---|---|
+| Claude Code | `CLAUDE.md` in the project root | `CLAUDE.local.md` (your own, git-ignored) or `~/.claude/CLAUDE.md` (all your projects) |
+| Codex and other agents that read `AGENTS.md` | `AGENTS.md` in the project root | the agent's user-level instructions file |
+| Cursor | a rule file under `.cursor/rules/` | user rules in Cursor's settings |
+
+Verified with Claude Code only; for the other agents the file names are theirs and the engine has not
+been tried with them. The block is about 180 tokens, read once per session.
+
+**3. Check that it works.** Start a new session and ask something the documents answer. The agent should
+call `memory_search` before it opens files. Then look at the count:
+
+```bash
+bin/mem stats --today
+```
+
+If it shows no queries: the tools are not registered for this project (`claude mcp list`), the session was
+started before the registration, or the rule file is not the one your agent reads.
+
+**Saying it once.** In a single session, without any file: *"Use memory_search before reading files; the
+checkout is /absolute/path/of/the/project."*
 
 ## Turning parts on and off
 
@@ -431,6 +514,8 @@ their registration — it points at `bin/mem`, which is updated in place.
 bin/mem setup [--check]                   # install once (network); --check verifies without the network
 bin/up                                    # start the database and the service
 bin/down                                  # stop both
+bin/mem connect [PATH]                    # a task for the project's agent: what to add so the engine works here
+bin/mem connect --check [PATH]            # is the project connected: settings, index, tools, rules, git
 bin/mem status                            # service, database, models, index, graph, notes
 
 bin/mem search "question" [--checkout PATH] [--in PREFIX] [--history] [--budget N] [--json]

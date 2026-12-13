@@ -9,7 +9,7 @@ with `…`.
 Contents: [Setting up](#1-setting-up) · [Documents](#2-searching-documents) ·
 [Honest answers](#3-honest-answers) · [Code graph](#4-code-graph) · [Decision log](#5-decision-log) ·
 [Filters and modes](#6-filters-and-modes) · [Session notes](#7-session-notes) · [Status](#8-status) ·
-[Control questions](#9-control-questions) · [MCP](#10-mcp) · [REST](#11-rest) · [Statistics](#12-statistics)
+[Control questions](#9-control-questions) · [MCP](#10-mcp) · [REST](#11-rest) · [Statistics](#12-statistics) · [Connecting](#13-connecting-a-project)
 
 ## 1. Setting up
 
@@ -473,14 +473,14 @@ mem stats --json          # the same numbers for a script
 ```text
 $ mem stats --export report.json
 $ cat report.json
-{"engine": "0.2.0", "platform": {"system": "Darwin", "machine": "arm64"}, "period": "all",
+{"engine": "0.3.0", "platform": {"system": "Darwin", "machine": "arm64"}, "period": "all",
  "projects": [{"project": "project-1", "queries": 6, "sessions": 2, "tokens": 1441, "tokens_median": 257.5,
                "match": {"sure": 5, "none": 1}, "presets": {"fast": 4, "default": 2}, "reranked": 2, …}]}
 ```
 
 ```text
 $ mem stats --share
-memory engine 0.2.0 on Darwin arm64, all time
+memory engine 0.3.0 on Darwin arm64, all time
 project-1: 6 queries, 2 sessions, 1 441 tokens returned (median 258), answer time median 50 ms; match: sure 5, …
 
 nothing is sent until you open the link and press send:
@@ -490,4 +490,51 @@ https://t.me/share/url?url=…&text=…
 The link opens your own Telegram with the text filled in; you choose the chat. The engine sends nothing.
 To send the report to the maintainer, paste it into the
 [usage report form](https://github.com/MikhailNikitin9/ai-memory-engine/issues/new?template=usage_report.yml).
+
+## 13. Connecting a project
+
+`mem connect` reads the project and prints a task for its AI agent. It changes nothing.
+
+```text
+$ cd /path/to/library && mem connect
+# Connect this project to the memory engine — a brief for its AI agent
+
+`mem connect` only looked and changed nothing. **Your task: connect this project now.** Do the steps under
+"To do" in order, fitted to the project, asking your person before each change; then run the checks and
+report what you changed.
+
+## Found
+- root: `/path/to/library` (git checkout)
+- settings: none
+- markdown: `docs/` (8), `README.md`
+- agent rules files: `CLAUDE.md`; none mentions `memory_search`
+- `.memory/`: not ignored by git
+- Claude Code: on PATH; server `memory` not registered for this project
+- engine service: answers
+…
+
+## To do
+1. **Settings.** Create `.memory/memory.toml` … (a proposed file follows)
+2. **Hide the folder from git.** Append the line `.memory/` to `.git/info/exclude` …
+3. **Register the tools.** In the project root run `claude mcp add memory -- /path/to/bin/mem mcp`. …
+4. **Rules.** Add this block to the file the project's agent reads … Append; never replace … (the block follows)
+
+## Check
+- Ask one real question …; the first one indexes the project.
+- `mem connect --check`: settings and index must say `ok`.
+```
+
+After the agent has done it and one question was asked:
+
+```text
+$ mem connect --check
+settings  ok — .memory/memory.toml (project library)
+index     ok — 9 documents, 26 sections
+tools     ok — server `memory` is registered for this project
+rules     ok — CLAUDE.md mentions `memory_search`
+git       ok — .memory/ does not show in `git status`
+```
+
+Run again on a connected project, `mem connect` says `Nothing is missing: settings, tools and rules are in
+place.`
 

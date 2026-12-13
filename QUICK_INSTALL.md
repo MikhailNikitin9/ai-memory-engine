@@ -60,6 +60,11 @@ Check: `bin/up` prints `database  127.0.0.1:5460` and `service   127.0.0.1:8460`
 
 ## 4. Connect the project
 
+**Shortcut for steps 4, 6 and 7:** run `ENGINE/bin/mem connect PROJECT`. It changes nothing and prints what
+it found in the project and the steps still missing, with the exact text for each. Do those steps, asking
+the user before each change, then run `ENGINE/bin/mem connect --check PROJECT` after the first question
+(step 5). The sections below explain each step in full.
+
 Look at `PROJECT` first: where its markdown documents are (`docs/`, `README.md`, …), whether it has old or
 archived material, a decision log, or a code-graph export (a node-link JSON, for example
 `graphify-out/graph.json`). Then write `PROJECT/.memory/memory.toml`:
@@ -127,9 +132,23 @@ Use the absolute path of `ENGINE`. Another MCP client: register a stdio server w
 Check: `claude mcp list` shows `memory`. Tools appear in sessions started after this: `memory_search`,
 `memory_status`, `memory_remember`, `memory_stats`.
 
-## 7. Tell the user
+## 7. Make agents ask the engine first (changes a rules file — ask first)
 
-Report: what was installed and where; the project name and roots you chose; which optional parts are on
+Registered tools are not enough: an agent with `grep` at hand often keeps using it. Ask the user which file
+to put the rule in, then add the block from the README section
+[Make agents use it](README.md#make-agents-use-it) with the real engine path:
+
+- Claude Code: `PROJECT/CLAUDE.md`, or — to leave the project untouched — `PROJECT/CLAUDE.local.md` or
+  `~/.claude/CLAUDE.md`.
+- Agents that read `AGENTS.md`: `PROJECT/AGENTS.md`. Cursor: a rule file under `PROJECT/.cursor/rules/`.
+
+This is the one exception to "write nothing into `PROJECT` except `.memory/`", and only with the user's yes.
+Check: in a new session a question about the documents leads to a `memory_search` call, and
+`ENGINE/bin/mem stats --today --checkout PROJECT` counts it.
+
+## 8. Tell the user
+
+Report: what was installed and where; which rules file you changed, if any; the project name and roots you chose; which optional parts are on
 (history, graph, decisions) and which are not and why; the answer to the first question; and how to
 disconnect.
 

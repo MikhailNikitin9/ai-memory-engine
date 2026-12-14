@@ -13,17 +13,8 @@ dist/
 .ruff_cache/
 *.log
 
-# local working files, not part of the product
 .claude/
-CLAUDE.local.md
-docs/STATE.md
-private/
-stopped-containers-*.txt
 .memory/
 .idea/
 .vscode/
-docs/PLAN.md
-docs/decisions.md
 graphify-out/
-planning/
-CHANGELOG.md

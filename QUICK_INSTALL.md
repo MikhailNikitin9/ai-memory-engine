@@ -154,9 +154,11 @@ disconnect.
 
 ## How to use it afterwards
 
-- Before reading files to find where something is described or defined, call `memory_search` with
-  `checkout` = the absolute path of the project root and `query` = the question. Read a file only when the
-  answer points to it.
+- For a question in words — where something is described, why it was decided, what the rules are — call
+  `memory_search` with `checkout` = the absolute path of the project root and `query` = the question,
+  before reading files. Read a file only when the answer points to it.
+- For an exact name you already know (a function, a setting, a file) search the usual way: one grep finds
+  it, the engine would only add a step.
 - Two passages come quoted, the rest as `path:lines` to read when needed.
 - Marks in an answer: `nothing found` — most likely not in the project; `weak match` — guesses;
   `matched by meaning` — check the passage; a graph warning — code links may be outdated.

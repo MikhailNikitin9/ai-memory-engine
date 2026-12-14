@@ -21,8 +21,9 @@ RULES = """\
 
 This project is indexed by a local memory engine (MCP server `memory`).
 
-- Before reading or grepping files to find where something is described, decided or defined, call
-  `memory_search` with `checkout` = the absolute path of this checkout and `query` = the question.
+- For a question in words (where is it described, why was it decided), before reading or grepping files
+  call `memory_search` with `checkout` = the absolute path of this checkout and `query` = the question.
+- For an exact name (function, setting, file) just grep: the engine only adds a step.
 - Read a file only when the answer points to it (`path:lines`) or says `nothing found`.
 - `matched by meaning` — check the passage before relying on it. `weak match` — treat as a guess.
 - When you learn something a later session will need, save it with `memory_remember` (one short note).

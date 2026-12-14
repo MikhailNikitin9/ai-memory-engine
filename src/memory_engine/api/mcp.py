@@ -41,7 +41,8 @@ SEARCH: dict[str, Any] = {
         "(no quotes, the documents most likely do not answer this), 'weak match' (guesses), 'matched by "
         "meaning' (a normal answer found without the question's words: check the passage); no such line "
         "means a sure match. `detail` chooses the layout: `short` (default) quotes the first two fragments "
-        "at length and gives the others as path:lines, `full` quotes every fragment briefly."
+        "at length and gives the others as path:lines, `full` quotes every fragment briefly and costs about "
+        "half as many tokens again: ask for it only when two quotes were not enough."
     ),
     "schema": {
         "type": "object",
@@ -78,7 +79,10 @@ SEARCH: dict[str, Any] = {
                 "type": "string",
                 "enum": ["short", "full"],
                 "default": "short",
-                "description": "short: two long quotes, the rest as addresses; full: a short quote for each.",
+                "description": (
+                    "short: two long quotes, the rest as addresses. full: a short quote for each, about half "
+                    "as many tokens again; only when two quotes were not enough."
+                ),
             },
         },
         "required": ["checkout", "query"],

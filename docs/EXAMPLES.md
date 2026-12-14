@@ -473,14 +473,14 @@ mem stats --json          # the same numbers for a script
 ```text
 $ mem stats --export report.json
 $ cat report.json
-{"engine": "0.3.1", "platform": {"system": "Darwin", "machine": "arm64"}, "period": "all",
+{"engine": "0.4.0", "platform": {"system": "Darwin", "machine": "arm64"}, "period": "all",
  "projects": [{"project": "project-1", "queries": 6, "sessions": 2, "tokens": 1441, "tokens_median": 257.5,
                "match": {"sure": 5, "none": 1}, "presets": {"fast": 4, "default": 2}, "reranked": 2, …}]}
 ```
 
 ```text
 $ mem stats --share
-memory engine 0.3.1 on Darwin arm64, all time
+memory engine 0.4.0 on Darwin arm64, all time
 project-1: 6 queries, 2 sessions, 1 441 tokens returned (median 258), answer time median 50 ms; match: sure 5, …
 
 nothing is sent until you open the link and press send:
@@ -520,7 +520,7 @@ report what you changed.
 4. **Rules.** Add this block to the file the project's agent reads … Append; never replace … (the block follows)
 
 ## Check
-- Ask one real question …; the first one indexes the project.
+- Ask one real question in words, not an exact name, …; the first one indexes the project.
 - `mem connect --check`: settings and index must say `ok`.
 ```
 
@@ -536,5 +536,19 @@ git       ok — .memory/ does not show in `git status`
 ```
 
 Run again on a connected project, `mem connect` says `Nothing is missing: settings, tools and rules are in
-place.`
+place and up to date.`
+
+After the engine was updated, a project may still hold the rules of the earlier version:
+
+```text
+$ mem connect --check
+…
+rules     outdated — rules of an earlier engine in CLAUDE.md — run `mem connect` for what changed
+$ mem connect
+…
+## To do
+1. **Update the rules.** These name `memory_search` under rules of an earlier engine: `CLAUDE.md`. Where a
+file holds the engine's block, bring that block up to the one below … Keep the mark; never replace or
+reorder anything else. New since then: an exact name goes to grep, not to the engine; … (the block follows)
+```
 

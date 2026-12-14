@@ -63,26 +63,44 @@ def _markdown(root: Path, git: bool) -> list[str]:
                    and not matches(p, NEVER) and connect.plain(p) and not p.startswith(":")})  # fmt: skip
 
 
-def _mentions(path: Path) -> bool:
+def _version(path: Path) -> int | None:
+    """The version of the engine's rules in a file; None when it does not name the tool or cannot be read."""
     try:
-        return path.stat().st_size <= MAX_RULES_BYTES and connect.TOOL.encode() in path.read_bytes()
+        if path.stat().st_size > MAX_RULES_BYTES:
+            return None
+        text = path.read_bytes().decode("utf-8", "replace")
     except OSError:
-        return False
+        return None
+    return connect.rules_version(text) if connect.TOOL in text else None
 
 
-def _rules(root: Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    found, mention = [], []
+def _rules(root: Path) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+    """The rules files there are, those that name the tool, and those of them with rules of an earlier version."""
+    found, versions = [], {}
     for name in RULES_FILES:
         if (root / name).is_file():
             found.append(name)
-            if _mentions(root / name):
-                mention.append(name)
+            versions[name] = _version(root / name)
     folder = root / RULES_FOLDER
     if folder.is_dir():
         found.append(RULES_FOLDER + "/")
-        mention += [f"{RULES_FOLDER}/{p.name}" for p in sorted(folder.iterdir())
-                    if p.is_file() and connect.plain(p.name) and _mentions(p)]  # fmt: skip
-    return tuple(found), tuple(mention)
+        versions.update({f"{RULES_FOLDER}/{p.name}": _version(p) for p in sorted(folder.iterdir())
+                         if p.is_file() and connect.plain(p.name)})  # fmt: skip
+    mention = tuple(name for name, v in versions.items() if v is not None)
+    old = tuple(name for name, v in versions.items() if v is not None and v < connect.RULES_VERSION)
+    return tuple(found), mention, old
+
+
+def _agents(root: Path) -> tuple[int, tuple[str, ...], tuple[str, ...]]:
+    """How many sub-agent files there are, those that name the tool, and those of them under earlier rules."""
+    folder = root / connect.AGENTS_FOLDER
+    if not folder.is_dir():
+        return 0, (), ()
+    files = [p for p in sorted(folder.iterdir()) if p.is_file() and p.suffix == ".md" and connect.plain(p.name)]
+    versions = {p.name: _version(p) for p in files}
+    mention = tuple(name for name, v in versions.items() if v is not None)
+    old = tuple(name for name, v in versions.items() if v is not None and v < connect.RULES_VERSION)
+    return len(files), mention, old
 
 
 def _memory_folder(root: Path, git: bool, settings: Path | None) -> str:
@@ -125,7 +143,8 @@ def scan(path: str | None, client: Client) -> connect.Findings:
 
     markdown = _markdown(root, git)
     folders = Counter(p.split("/", 1)[0] for p in markdown if "/" in p)
-    rules_files, rules_mention = _rules(root)
+    rules_files, rules_mention, rules_old = _rules(root)
+    agent_files, agent_mention, agent_old = _agents(root)
     exclude = _git(root, "rev-parse", "--git-path", "info/exclude").stdout.decode().strip() if git else ""
 
     code = ask_claude(["mcp", "get", "memory"], str(root))
@@ -143,7 +162,8 @@ def scan(path: str | None, client: Client) -> connect.Findings:
         # Rules files are what the agent reads anyway, not documents to search.
         files=tuple(p for p in markdown if "/" not in p and p not in RULES_FILES),
         graph=(root / connect.GRAPH_EXPORT).is_file(),
-        rules_files=rules_files, rules_mention=rules_mention,
+        rules_files=rules_files, rules_mention=rules_mention, rules_old=rules_old,
+        agent_files=agent_files, agent_mention=agent_mention, agent_old=agent_old,
         memory_folder=_memory_folder(root, git, settings),
         exclude_file=exclude or ".git/info/exclude",
         claude=code is not None, registered=registered, service=service,
@@ -189,7 +209,10 @@ def check(f: connect.Findings, client: Client) -> list[connect.Item]:
     else:
         tools = connect.Item("tools", "missing", "server `memory` is not registered for this project")
 
-    if f.rules_mention:
+    if f.rules_mention and connect.outdated(f):
+        rules = connect.Item("rules", "outdated", f"rules of an earlier engine in {', '.join(connect.outdated(f))} — "
+                             "run `mem connect` for what changed")  # fmt: skip
+    elif f.rules_mention:
         rules = connect.Item("rules", "ok", f"{', '.join(f.rules_mention)} mentions `{connect.TOOL}`")
     else:
         rules = connect.Item("rules", "missing", f"no rules file in the root mentions `{connect.TOOL}`")

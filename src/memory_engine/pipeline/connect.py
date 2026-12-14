@@ -6,6 +6,7 @@ The command changes nothing; the agent makes the changes, fitted to the project,
 from __future__ import annotations
 
 import json
+import re
 import shlex
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -14,21 +15,34 @@ SETTINGS_PATH = ".memory/memory.toml"
 GRAPH_EXPORT = "graphify-out/graph.json"
 TOOL = "memory_search"  # a rules file that names it already tells the agent to ask the engine
 ASK = "Ask your person before changing this."  # said with every step
+# The block carries a mark with this number, so that a project can be told its rules are from an earlier
+# engine. Raise it whenever a rule changes what an agent should do. A block without a mark is version 1.
+RULES_VERSION = 2
+RULES_MARK = "memory-engine-rules-"
+AGENTS_FOLDER = ".claude/agents"  # sub-agents read their own instruction files, not the project's rules file
+# What an agent with older rules does differently: the reasons to update, said with the update step.
+RULES_CHANGES = (
+    "an exact name goes to grep, not to the engine",
+    "`fast` for simple questions when several agents ask at once",
+    "the shell command when the tool is not loaded",
+)
 
 # The one copy of the rules block; the README shows the same text with a placeholder path.
 RULES = """\
 ## Project memory
 
-This project is indexed by a local memory engine (MCP server `memory`).
+This project is indexed by a local memory engine (MCP server `memory`). Keep this mark: `{mark}`.
 
 - For a question in words (where is it described, why was it decided), before reading or grepping files
   call `memory_search` with `checkout` = the absolute path of this checkout and `query` = the question.
 - For an exact name (function, setting, file) just grep: the engine only adds a step.
 - Read a file only when the answer points to it (`path:lines`) or says `nothing found`.
 - `matched by meaning` — check the passage before relying on it. `weak match` — treat as a guess.
+- Several agents asking at once? Answers queue, a few seconds each: give simple questions `preset` = `fast`.
 - When you learn something a later session will need, save it with `memory_remember` (one short note).
   Never put a password, token or key in a note.
-- No MCP tools in this session? Use the shell: `{mem} search "question"`.
+- `memory_search` not loaded yet (needs a tool search first), or no MCP tools? Use the shell, one step
+  less: `{mem} search "question"`.
 """
 
 
@@ -45,6 +59,10 @@ class Findings:
     graph: bool = False  # an export at GRAPH_EXPORT
     rules_files: tuple[str, ...] = ()
     rules_mention: tuple[str, ...] = ()  # those that name TOOL
+    rules_old: tuple[str, ...] = ()  # those of them whose rules are of an earlier version
+    agent_files: int = 0  # instruction files of sub-agents in AGENTS_FOLDER
+    agent_mention: tuple[str, ...] = ()  # those of them that name TOOL
+    agent_old: tuple[str, ...] = ()  # those of them that name it with no mark of the current version
     memory_folder: str = "no git"  # ignored | tracked | visible | not used | no git
     exclude_file: str = ".git/info/exclude"
     claude: bool = False  # the executable is on PATH
@@ -55,13 +73,19 @@ class Findings:
 @dataclass(frozen=True)
 class Item:
     name: str
-    state: str  # ok | missing | not checked
+    state: str  # ok | missing | outdated | not checked
     text: str
     required: bool = False
 
 
 def rules_text(mem: str) -> str:
-    return RULES.replace("{mem}", mem)
+    return RULES.replace("{mem}", mem).replace("{mark}", f"{RULES_MARK}{RULES_VERSION}")
+
+
+def rules_version(text: str) -> int:
+    """The version of the rules a file holds: the highest mark in it; 1 when it names the tool without a mark."""
+    found = [int(n) for n in re.findall(re.escape(RULES_MARK) + r"(\d{1,6})", text)]
+    return max(found, default=1)
 
 
 def mcp_json(mem: str) -> str:
@@ -105,6 +129,11 @@ def _shown(text: str, quotes: bool = False) -> str:
     return "".join(c if c.isprintable() and (quotes or c != "`") else "?" for c in text)
 
 
+def outdated(f: Findings) -> tuple[str, ...]:
+    """Files that name the tool under rules of an earlier version: rules files, then sub-agent files."""
+    return (*f.rules_old, *(f"{AGENTS_FOLDER}/{name}" for name in f.agent_old))
+
+
 def missing(f: Findings) -> tuple[str, ...]:
     """The steps still to do, in the order the brief gives them."""
     steps = []
@@ -118,6 +147,8 @@ def missing(f: Findings) -> tuple[str, ...]:
         steps.append("tools")
     if not f.rules_mention:
         steps.append("rules")
+    elif outdated(f):
+        steps.append("update")
     return tuple(steps)
 
 
@@ -147,11 +178,28 @@ def _found(f: Findings) -> list[str]:
         f"- markdown: {markdown or 'none found'}",
         f"- code graph export `{GRAPH_EXPORT}`: {'there' if f.graph else 'none'}",
         f"- agent rules files: {rules}",
+        *_agents_found(f),
         f"- `.memory/`: {folder}",
         f"- Claude Code: {'on PATH' if f.claude else 'no `claude` on PATH'}; {tools}",
         f"- engine service: {'answers' if f.service else DOWN}",
         f"- engine: `{f.mem}` (`mem` below)",
     ]
+
+
+def _agents_found(f: Findings) -> list[str]:
+    if not f.agent_files:
+        return []
+    names = f"`{TOOL}` in {len(f.agent_mention)}" if f.agent_mention else f"none mentions `{TOOL}`"
+    files = "1 file" if f.agent_files == 1 else f"{f.agent_files} files"
+    return [f"- sub-agent instructions: `{AGENTS_FOLDER}/` ({files}; {names})"]
+
+
+def _agents_too(f: Findings) -> str:
+    """Sub-agents do not read the project's rules file: without a line of their own they never ask the engine."""
+    if not f.agent_files:
+        return ""
+    return (f" Sub-agents read their own files in `{AGENTS_FOLDER}/`, not this one: give each that searches the "
+            f"project a line that points at the block and carries its mark (`{RULES_MARK}{RULES_VERSION}`).")
 
 
 def _steps(f: Findings) -> list[str]:
@@ -180,13 +228,22 @@ def _steps(f: Findings) -> list[str]:
                    f"servers, `{mcp_json(f.mem)}`.")
             out.append(f"{n}. **Register the tools.** {how} The tools appear in sessions started after this: "
                        f"tell the person to open a new one. {ASK}")  # fmt: skip
+        elif key == "update":
+            old = ", ".join(f"`{_shown(r)}`" for r in outdated(f))
+            out.append(f"{n}. **Update the rules.** These name `{TOOL}` under rules of an earlier engine: {old}. "
+                       "Where a file holds the engine's block, bring that block up to the one below, in the "
+                       "file's structure and language. Where it only mentions the tool in the person's own "
+                       "words, leave those words and append the block (in a sub-agent file: one line that "
+                       "points at the block and carries the mark). Keep the mark; never replace or reorder "
+                       f"anything else. New since then: {'; '.join(RULES_CHANGES)}.{_agents_too(f)} "
+                       f"{ASK}\n```markdown\n{rules_text(mem)}```")  # fmt: skip
         else:
             hide = f" (add it to `{_shown(f.exclude_file)}` too)" if f.git else ""
             out.append(f"{n}. **Rules.** Add this block to the file the project's agent reads at the start of a "
                        "session, in that file's structure and language. Append; never replace or reorder what "
                        "is there. Which file: for Claude Code the person's own `CLAUDE.local.md`"
                        f"{hide} — or `CLAUDE.md` when they want the rule shared with the team; for another agent "
-                       "its own rules file (`AGENTS.md`, a file under `.cursor/rules/`). "
+                       f"its own rules file (`AGENTS.md`, a file under `.cursor/rules/`).{_agents_too(f)} "
                        f"{ASK}\n```markdown\n{rules_text(mem)}```")  # fmt: skip
     return out
 
@@ -204,10 +261,11 @@ def brief(f: Findings) -> str:
         *_found(f),
         "",
         "## To do",
-        *(steps or ["Nothing is missing: settings, tools and rules are in place."]),
+        *(steps or ["Nothing is missing: settings, tools and rules are in place and up to date."]),
         "",
         "## Check",
-        f'- Ask one real question with `{TOOL}` or `mem search "question"`; the first one indexes the project.',
+f'- Ask one real question in words, not an exact name, with `{TOOL}` or `mem search "question"`; the first '
+        "one indexes the project.",
         "- `mem connect --check`: settings and index must say `ok`.",
         "- Undo, with your person's yes: remove the rules block, `claude mcp remove memory`, delete the "
         "settings you created.",

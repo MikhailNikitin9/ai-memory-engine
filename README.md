@@ -245,7 +245,9 @@ tools are registered, whether the service answers) and the steps still missing, 
 agent: create the settings, hide `.memory/` from git, register the tools, append the rule to the right
 file. The agent makes the changes, fitted to the project, and asks you before each one; existing files are
 appended to, never replaced. `--check` prints one line per part and exits 1 while the settings or the
-index are missing — the index appears with the first question.
+index are missing — the index appears with the first question. It also says when the project's rules are
+those of an earlier engine ([Updating](#updating)), and the task names the instruction files of
+sub-agents (`.claude/agents/`), which do not read the project's rules file.
 
 Rules files it looks for: `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.cursor/rules/`.
 
@@ -398,16 +400,18 @@ makes the habit reliable. Paste the block below and replace the engine path:
 ```markdown
 ## Project memory
 
-This project is indexed by a local memory engine (MCP server `memory`).
+This project is indexed by a local memory engine (MCP server `memory`). Keep this mark: `memory-engine-rules-2`.
 
 - For a question in words (where is it described, why was it decided), before reading or grepping files
   call `memory_search` with `checkout` = the absolute path of this checkout and `query` = the question.
 - For an exact name (function, setting, file) just grep: the engine only adds a step.
 - Read a file only when the answer points to it (`path:lines`) or says `nothing found`.
 - `matched by meaning` — check the passage before relying on it. `weak match` — treat as a guess.
+- Several agents asking at once? Answers queue, a few seconds each: give simple questions `preset` = `fast`.
 - When you learn something a later session will need, save it with `memory_remember` (one short note).
   Never put a password, token or key in a note.
-- No MCP tools in this session? Use the shell: `/path/to/ai-memory-engine/bin/mem search "question"`.
+- `memory_search` not loaded yet (needs a tool search first), or no MCP tools? Use the shell, one step
+  less: `/path/to/ai-memory-engine/bin/mem search "question"`.
 ```
 
 | Agent | File it reads | To keep the project untouched |
@@ -505,9 +509,20 @@ bin/mem setup --check  # optional: hashes and model cards, no network
 bin/mem status
 ```
 
-Projects need nothing: the index is checked before every answer, and when a new version changes how
-documents are indexed, they are re-indexed on the next question. Settings files stay valid. The clients keep
-their registration — it points at `bin/mem`, which is updated in place.
+The index needs nothing: it is checked before every answer, and when a new version changes how documents
+are indexed, they are re-indexed on the next question. Settings files stay valid. The clients keep their
+registration — it points at `bin/mem`, which is updated in place.
+
+The rules in a project's own files do not update themselves. After an update run in each project:
+
+```bash
+/path/to/ai-memory-engine/bin/mem connect --check
+```
+
+When the line `rules` says `outdated`, the project still has the rules of an earlier engine. Run
+`mem connect` there and give its output to the project's agent: it lists what changed and the new block,
+and the agent brings the file up to date with your yes. The block carries a mark
+(`memory-engine-rules-N`); keep it, that is how the check tells the versions apart.
 
 ## Commands
 

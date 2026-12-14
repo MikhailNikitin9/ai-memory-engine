@@ -65,6 +65,11 @@ it found in the project and the steps still missing, with the exact text for eac
 the user before each change, then run `ENGINE/bin/mem connect --check PROJECT` after the first question
 (step 5). The sections below explain each step in full.
 
+**After the engine was updated:** run `ENGINE/bin/mem connect --check PROJECT`. If the line `rules` says
+`outdated`, run `ENGINE/bin/mem connect PROJECT` and do its step "Update the rules": bring the block in the
+named files up to the new text, keep the mark `memory-engine-rules-N`, change nothing else, ask the user
+first. Sub-agents read their own files (`.claude/agents/`): they need the rule too.
+
 Look at `PROJECT` first: where its markdown documents are (`docs/`, `README.md`, …), whether it has old or
 archived material, a decision log, or a code-graph export (a node-link JSON, for example
 `graphify-out/graph.json`). Then write `PROJECT/.memory/memory.toml`:
@@ -160,6 +165,10 @@ disconnect.
 - For an exact name you already know (a function, a setting, a file) search the usual way: one grep finds
   it, the engine would only add a step.
 - Two passages come quoted, the rest as `path:lines` to read when needed.
+- In a client that loads tools on demand (`memory_search` has to be searched for first), call the shell
+  instead: `mem search "question" --checkout PATH`. It saves one step per question.
+- Answers come one at a time, a few seconds each. When several agents ask at once, give simple questions
+  `preset` = `fast` (no second model: almost instant, a little less exact).
 - Marks in an answer: `nothing found` — most likely not in the project; `weak match` — guesses;
   `matched by meaning` — check the passage; a graph warning — code links may be outdated.
 - Faster and cheaper variants: `"rerank": false`, `"preset": "fast"`. Narrower: `"in": "docs/api/"`.

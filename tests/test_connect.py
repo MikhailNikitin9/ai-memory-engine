@@ -49,13 +49,13 @@ def test_brief_for_a_new_project_lists_every_step() -> None:
     assert connect.rules_text(MEM) in text
     assert "`docs/` (7)" in text and "none mentions `memory_search`" in text
     assert "`mem connect --check`" in text and "claude mcp remove memory" in text
-    assert estimate_tokens(text) <= 950
+    assert estimate_tokens(text) <= 1050
 
 
 def test_brief_for_a_connected_project_says_nothing_is_missing() -> None:
     text = connect.brief(CONNECTED)
     assert connect.missing(CONNECTED) == ()
-    assert "Nothing is missing" in text
+    assert "Nothing is missing: settings, tools and rules are in place and up to date." in text
     assert connect.ASK not in text and "```" not in text
 
 
@@ -142,7 +142,7 @@ def test_scan_of_a_git_checkout_from_a_subfolder(tmp_path: Path, monkeypatch: py
     subprocess.run(["git", "init", "-q", str(root)], check=True)
     (root / ".git" / "info" / "exclude").write_text(".memory/\n")
     (root / ".mcp.json").write_text(json.dumps({"mcpServers": {"memory": {"command": "x"}}}))
-    (root / "AGENTS.md").write_text("call memory_search first\n")
+    (root / "AGENTS.md").write_text(f"call memory_search first ({connect.RULES_MARK}{connect.RULES_VERSION})\n")
     monkeypatch.setattr(cli_connect, "ask_claude", lambda args, cwd: None)
     found = cli_connect.scan(str(root / "docs" / "guides"), _client(tmp_path))
     assert found.root == str(root.resolve()) and found.git
@@ -150,8 +150,58 @@ def test_scan_of_a_git_checkout_from_a_subfolder(tmp_path: Path, monkeypatch: py
     assert found.folders == (("docs", 2),) and found.files == ("README.md",)
     assert (found.memory_folder, found.exclude_file) == ("ignored", ".git/info/exclude")
     assert (found.claude, found.registered) == (False, True)  # no program, but the project's own MCP file
-    assert found.rules_mention == ("AGENTS.md",)
+    assert found.rules_mention == ("AGENTS.md",) and found.rules_old == ()
     assert connect.missing(found) == ()
+
+
+def test_rules_of_an_earlier_engine_are_found_and_the_agent_is_told_to_update(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _project(tmp_path)
+    (root / "CLAUDE.md").write_text("ask memory_search before reading files\n")  # no mark: version 1
+    (root / "AGENTS.md").write_text(connect.rules_text(MEM))  # the current block
+    (root / ".cursor" / "rules").mkdir(parents=True)
+    (root / ".cursor" / "rules" / "old.mdc").write_text(f"memory_search, {connect.RULES_MARK}1\n")
+    agents = root / ".claude" / "agents"
+    agents.mkdir(parents=True)
+    (agents / "dev.md").write_text("use memory_search\n")
+    (agents / "qa.md").write_text("review\n")
+    (agents / "notes.txt").write_text("memory_search\n")
+    before = _files(root)
+    monkeypatch.setattr(cli_connect, "ask_claude", lambda args, cwd: None)
+    client = _client(tmp_path)
+    found = cli_connect.scan(str(root), client)
+    assert found.rules_mention == ("CLAUDE.md", "AGENTS.md", ".cursor/rules/old.mdc")
+    assert found.rules_old == ("CLAUDE.md", ".cursor/rules/old.mdc")
+    assert (found.agent_files, found.agent_mention, found.agent_old) == (2, ("dev.md",), ("dev.md",))
+    assert "update" in connect.missing(found) and "rules" not in connect.missing(found)
+    text = connect.brief(found)
+    assert ("**Update the rules.** These name `memory_search` under rules of an earlier engine: `CLAUDE.md`, "
+            "`.cursor/rules/old.mdc`, `.claude/agents/dev.md`.") in text
+    assert "never replace or reorder anything else" in text and "leave those words and append the block" in text
+    assert all(change in text for change in connect.RULES_CHANGES) and connect.rules_text(found.mem) in text
+    assert "- sub-agent instructions: `.claude/agents/` (2 files; `memory_search` in 1)" in text
+    assert "Sub-agents read their own files in `.claude/agents/`" in text
+    rules = next(i for i in cli_connect.check(found, client) if i.name == "rules")
+    assert rules.state == "outdated" and "in CLAUDE.md, .cursor/rules/old.mdc, .claude/agents/dev.md —" in rules.text
+    assert connect.check_text([rules]).startswith("rules  outdated — rules of an earlier engine in CLAUDE.md")
+    # Current rules in the root do not hide a sub-agent file that still follows the earlier ones.
+    only_agent = replace(found, rules_old=())
+    assert connect.missing(only_agent)[-1] == "update" and connect.outdated(only_agent) == (".claude/agents/dev.md",)
+    assert "1 file;" in connect.brief(replace(found, agent_files=1))
+    assert connect.passed(cli_connect.check(replace(found, settings="memory.toml"), client)) is False  # no index
+    assert _files(root) == before
+
+
+def test_the_version_of_a_rules_text() -> None:
+    assert connect.rules_version("call memory_search") == 1
+    assert connect.rules_version(connect.rules_text(MEM)) == connect.RULES_VERSION
+    assert connect.rules_version(f"{connect.RULES_MARK}1 … {connect.RULES_MARK}3") == 3
+    assert connect.rules_version(f"{connect.RULES_MARK}x") == 1
+    assert f"`{connect.RULES_MARK}{connect.RULES_VERSION}`" in connect.rules_text(MEM)
+    current = replace(CONNECTED, agent_files=3)
+    assert connect.missing(current) == () and "Sub-agents read" not in connect.brief(current)
+    assert "Sub-agents read their own files" in connect.brief(replace(NEW, agent_files=3))
 
 
 def test_check_exits_1_without_settings_and_changes_nothing(

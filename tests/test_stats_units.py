@@ -55,14 +55,15 @@ def test_no_queries_is_one_line() -> None:
     assert text == "# memory engine · all projects · today: no queries recorded"
 
 
-def test_rows_without_a_match_are_counted_and_said() -> None:
-    old = Usage(queries=10, tokens=5000, tokens_median=500.0, presets={"default": 10},
-                match={"sure": 3, stats.NOT_RECORDED: 7}, reranked=2)  # fmt: skip
-    text = stats.render(old, "project x", "all")
-    assert "queries 10" in text and "answer time" not in text
-    assert "known for 3 of 10 queries" in text
-    none = stats.render(Usage(queries=4, presets={"fast": 4}, match={stats.NOT_RECORDED: 4}), "project x", "all")
-    assert "known for 0 of 4 queries" in none and "match:" not in none
+def test_earlier_rows_are_counted_apart() -> None:
+    mixed = Usage(queries=5, earlier=13561, tokens=3500, tokens_median=700.0, ms_median=4800.0,
+                  presets={"default": 5}, match={"sure": 4, "meaning": 1}, reranked=5, sessions=1)  # fmt: skip
+    lines = stats.render(mixed, "project x", "all").splitlines()
+    assert lines[1] == "queries 5 · 1 session · tokens returned 3 500 (median 700) · answer time median 4.8 s"
+    assert lines[4] == "earlier, before v0.2.0: 13 561 queries, not counted above (mostly control runs)"
+    only_old = stats.render(Usage(earlier=4), "project x", "all").splitlines()
+    assert only_old == ["# memory engine · project x · all time: no queries recorded", lines[4].replace("13 561", "4")]
+    assert "earlier" not in stats.render(mixed, "project x", "all", session=True)
 
 
 def test_no_gain_is_claimed_anywhere_but_the_last_line() -> None:
@@ -113,7 +114,7 @@ def test_the_anonymous_report_carries_only_counts() -> None:
     assert [p["project"] for p in report["projects"]] == ["project-1", "project-2"]
     assert report["engine"] == "0.1.0" and report["platform"] == {"system": "Linux", "machine": "x86_64"}
     assert report["projects"][0]["clients"] == {"claude-code": 20, "cli": 4}
-    assert set(report["projects"][0]) == {"project", "queries", "first", "last", "tokens", "tokens_median",
+    assert set(report["projects"][0]) == {"project", "queries", "earlier", "first", "last", "tokens", "tokens_median",
                                           "answer_ms_median", "match", "presets", "reranked", "sessions",
                                           "clients"}  # fmt: skip
     dumped = json.dumps(report)

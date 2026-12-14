@@ -82,23 +82,25 @@ def render(usage: Usage, where: str, period: str, session: bool = False) -> str:
         start = f" (since {time.strftime('%H:%M', time.localtime(usage.first))})" if usage.first else ""
         span = f"this session{start}" + ("" if period == "all" else f" · {span}")
     head = " · ".join(part for part in ("# memory engine", where, span) if part)
+    earlier = []
+    if usage.earlier and not session:
+        noun = "query" if usage.earlier == 1 else "queries"
+        earlier = [f"earlier, before v0.2.0: {_n(usage.earlier)} {noun}, not counted above (mostly control runs)"]
     if not usage.queries:
-        return f"{head}: no queries recorded"
+        return "\n".join([f"{head}: no queries recorded", *earlier])
     facts = [f"queries {_n(usage.queries)}"]
     if not session and usage.sessions:
         facts.append(_sessions(usage.sessions))
     facts.append(f"tokens returned {_n(usage.tokens)} (median {_n(usage.tokens_median or 0)})")
     if usage.ms_median is not None:
         facts.append(f"answer time median {_seconds(usage.ms_median)}")
-    lines = [head, " · ".join(facts)]
-    recorded = _recorded(usage.match)
-    if recorded:
-        lines.append(f"match: {_matches(usage.match, ' · ')}")
-    lines.append(f"modes: {_counts(usage.presets, ' · ')} · second model ran {_times(usage.reranked)}")
-    if recorded < usage.queries:
-        # Rows written before the match was logged carry no time, second-model run or client either.
-        lines.append(f"match, time and second model are known for {_n(recorded)} of {_n(usage.queries)} queries; "
-                     "the older ones may include control runs")  # fmt: skip
+    lines = [
+        head,
+        " · ".join(facts),
+        f"match: {_matches(usage.match, ' · ')}",
+        f"modes: {_counts(usage.presets, ' · ')} · second model ran {_times(usage.reranked)}",
+        *earlier,
+    ]
     return "\n".join([*lines, WHY])
 
 
@@ -126,6 +128,7 @@ def anonymous(projects: Sequence[Mapping[str, Any]], period: str, version: str, 
             {
                 "project": f"project-{n}",
                 "queries": int(p["queries"]),
+                "earlier": int(p.get("earlier", 0)),
                 "first": _stamp(p["first"]),
                 "last": _stamp(p["last"]),
                 "tokens": int(p["tokens"]),

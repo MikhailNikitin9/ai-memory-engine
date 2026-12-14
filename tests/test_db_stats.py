@@ -78,14 +78,14 @@ def test_the_aggregate_counts_by_project_session_and_period_and_leaves_eval_out(
 
     project = stats(client, checkout=str(root), scope="project", period="all")
     usage = project["usage"]
-    assert project["project"] == "fixture-library" and usage["queries"] == 4
-    assert usage["match"]["not recorded"] == 1 and sum(usage["match"].values()) == 4
-    assert usage["presets"] == {"fast": 3, "default": 1}
-    assert usage["clients"] == {"claude-code": 2, "cli": 1, "not recorded": 1}
+    assert project["project"] == "fixture-library" and usage["queries"] == 3 and usage["earlier"] == 1
+    assert "not recorded" not in usage["match"] and sum(usage["match"].values()) == 3
+    assert usage["presets"] == {"fast": 3}
+    assert usage["clients"] == {"claude-code": 2, "cli": 1}
     assert usage["sessions"] == 2 and usage["reranked"] == 0
     assert usage["first"] < usage["last"] and usage["ms_median"] > 0
-    assert usage["tokens"] >= 1000 + first["tokens"]
-    assert "known for 3 of 4 queries" in project["text"]
+    assert usage["tokens"] >= first["tokens"]
+    assert "earlier, before v0.2.0: 1 query, not counted above" in project["text"]
     assert project["text"].splitlines()[0] == "# memory engine · project fixture-library · all time"
 
     week = stats(client, checkout=str(root), scope="project", period="week")
@@ -99,8 +99,8 @@ def test_the_aggregate_counts_by_project_session_and_period_and_leaves_eval_out(
     assert stats(client, checkout=str(second), scope="session", session=SESSION)["usage"]["queries"] == 0
 
     everything = stats(client, scope="all")
-    assert everything["usage"]["queries"] == 5
-    assert [(p["name"], p["queries"]) for p in everything["projects"]] == [("fixture-library", 4), ("second", 1)]
+    assert everything["usage"]["queries"] == 4 and everything["usage"]["earlier"] == 1
+    assert [(p["name"], p["queries"]) for p in everything["projects"]] == [("fixture-library", 3), ("second", 1)]
     assert everything["text"].splitlines()[0] == "# memory engine · all projects · all time"
 
 

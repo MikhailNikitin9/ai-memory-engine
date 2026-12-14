@@ -8,12 +8,15 @@ from memory_engine.adapters.postgres.db import Database
 from memory_engine.domain.models import Usage
 from memory_engine.pipeline.stats import EVAL_CLIENT, NOT_RECORDED
 
-_WHERE = """
+# Rows from before the match was logged carry no client either, so control runs among them cannot be told
+# from real use: they are counted apart (`earlier`), never in the figures.
+_SCOPE = """
     q.client IS DISTINCT FROM %(eval)s
     AND (%(project)s::int IS NULL OR q.project_id = %(project)s::int)
     AND (%(session)s::text IS NULL OR q.session = %(session)s::text)
     AND (%(since)s::float8 IS NULL OR q.at >= to_timestamp(%(since)s::float8))
 """
+_WHERE = _SCOPE + " AND q.match IS NOT NULL"
 
 
 def _filter(project_id: int | None, session: str | None, since: float | None) -> dict[str, Any]:
@@ -51,7 +54,9 @@ def usage(db: Database, project_id: int | None = None, session: str | None = Non
         """,
         params,
     )
-    return Usage(**row, match=_counts(db, "q.match", params), presets=_counts(db, "q.config->>'preset'", params),
+    earlier = db.one(f"SELECT count(*) AS n FROM query_log q WHERE {_SCOPE} AND q.match IS NULL", params)["n"]
+    presets = _counts(db, "q.config->>'preset'", params)
+    return Usage(**row, earlier=earlier, match=_counts(db, "q.match", params), presets=presets,
                  clients=_counts(db, "q.client", params))  # fmt: skip
 
 

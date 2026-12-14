@@ -269,9 +269,11 @@ class Answer:
 
 @dataclass(frozen=True)
 class Usage:
-    """Counts over the query log for one filter. Rows older than a column count under "not recorded"."""
+    """Counts over the query log for one filter: the queries logged in full. `earlier` counts the rows from
+    before the match was logged; they are in no other figure."""
 
     queries: int = 0
+    earlier: int = 0
     first: float | None = None
     last: float | None = None
     tokens: int = 0

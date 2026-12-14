@@ -12,9 +12,3 @@ dist/
 .mypy_cache/
 .ruff_cache/
 *.log
-
-.claude/
-.memory/
-.idea/
-.vscode/
-graphify-out/
